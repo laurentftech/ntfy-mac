@@ -50,6 +50,9 @@ class StatusBarController: NSObject {
     }
 
     func setup() {
+        let mainMenu = NSApp.mainMenu ?? NSMenu()
+        Self.installEditMenu(in: mainMenu)
+        NSApp.mainMenu = mainMenu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
         if let button = statusItem?.button {
@@ -65,6 +68,34 @@ class StatusBarController: NSObject {
         }
 
         setupMenu()
+    }
+
+    /// Accessory apps need an Edit menu for AppKit text controls to receive the standard
+    /// Command-X/C/V actions through the responder chain.
+    static func installEditMenu(in mainMenu: NSMenu) {
+        let identifier = NSUserInterfaceItemIdentifier("ntfy.editMenu")
+        guard !mainMenu.items.contains(where: { $0.identifier == identifier }) else { return }
+        let editMenuItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        editMenuItem.identifier = identifier
+        let editMenu = NSMenu(title: "Edit")
+
+        for (title, action, key) in [
+            ("Cut", #selector(NSText.cut(_:)), "x"),
+            ("Copy", #selector(NSText.copy(_:)), "c"),
+            ("Paste", #selector(NSText.paste(_:)), "v")
+        ] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = .command
+            editMenu.addItem(item)
+        }
+
+        editMenu.addItem(.separator())
+        let selectAllItem = NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        selectAllItem.keyEquivalentModifierMask = .command
+        editMenu.addItem(selectAllItem)
+
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
     }
 
     private func setupMenu() {
