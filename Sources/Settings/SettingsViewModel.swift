@@ -163,51 +163,60 @@ class SettingsViewModel: ObservableObject {
         saveError = nil
     }
 
-    func save() {
-        saveError = nil
+    /// A reason the edited settings can't be saved, shown to the user as is.
+    struct ValidationError: LocalizedError, Equatable {
+        let message: String
+        var errorDescription: String? { message }
+    }
 
-        // Validation
+    /// Validates the edited settings and builds the config to save. No side effects.
+    func buildConfig() throws -> AppConfig {
         for server in servers {
             if server.url.trimmingCharacters(in: .whitespaces).isEmpty {
-                saveError = "Server URL cannot be empty"
-                return
+                throw ValidationError(message: "Server URL cannot be empty")
             }
             for topic in server.topics {
                 if topic.name.trimmingCharacters(in: .whitespaces).isEmpty {
-                    saveError = "Topic name cannot be empty"
-                    return
+                    throw ValidationError(message: "Topic name cannot be empty")
                 }
             }
-            // Check for duplicate topic names within a server
-            let topicNames = server.topics.map { $0.name }
+            // Check for duplicate topic names within a server. Names are trimmed when saved,
+            // so " alerts" and "alerts" are the same topic.
+            let topicNames = server.topics.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }
             if Set(topicNames).count != topicNames.count {
-                saveError = "Duplicate topic names in server \(server.url)"
-                return
+                throw ValidationError(message: "Duplicate topic names in server \(server.url)")
             }
         }
 
-        // Parse port
         let port: UInt16?
         if localServerPort.trimmingCharacters(in: .whitespaces).isEmpty {
             port = nil
         } else if let p = UInt16(localServerPort) {
             port = p
         } else {
-            saveError = "Invalid port number"
-            return
+            throw ValidationError(message: "Invalid port number")
         }
 
-        // Build AppConfig
-        let serverConfigs = servers.map { $0.toServerConfig() }
-
         // check_for_updates isn't editable in Settings; carry it over so saving doesn't drop it
-        let appConfig = AppConfig(
-            servers: serverConfigs,
+        return AppConfig(
+            servers: servers.map { $0.toServerConfig() },
             localServerPort: port,
             checkForUpdates: ConfigManager.shared.config?.checkForUpdates,
             notificationSound: notificationSound,
             notificationSoundHigh: notificationSoundHigh
         )
+    }
+
+    func save() {
+        saveError = nil
+
+        let appConfig: AppConfig
+        do {
+            appConfig = try buildConfig()
+        } catch {
+            saveError = error.localizedDescription
+            return
+        }
 
         // Handle Keychain operations
         for server in servers {

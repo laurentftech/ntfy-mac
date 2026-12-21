@@ -10,13 +10,14 @@ SWIFT_BUILD_FLAGS ?=
 SWIFT_RUN_FLAGS ?=
 SWIFT_TEST_FLAGS ?=
 
-.PHONY: help build clean run test open-xcode open-vscode
+.PHONY: help build clean run test coverage open-xcode open-vscode
 
 help:
 	@echo "Makefile targets:"
 	@echo "  make build         # build via Swift Package Manager"
 	@echo "  make run           # run the executable (swift run)"
 	@echo "  make test          # run the test suite (swift test)"
+	@echo "  make coverage      # run the tests and print line coverage per file"
 	@echo "  make clean         # swift package clean"
 	@echo "  make open-xcode    # open Xcode workspace/project if present, else open package with xed"
 	@echo "  make open-vscode   # open repository in VS Code (uses 'code' if available)"
@@ -40,6 +41,11 @@ run:
 test:
 	@echo "Running tests..."
 	@$(SWIFT) test $(SWIFT_TEST_FLAGS)
+
+# Run tests with coverage and print a per-file report (COVERAGE_MIN=n fails below n%)
+coverage:
+	@$(SWIFT) test --enable-code-coverage $(SWIFT_TEST_FLAGS)
+	@scripts/coverage-report.sh $(or $(COVERAGE_MIN),0)
 
 # Open Xcode workspace/project if present, otherwise open package with xed (if available)
 open-xcode:

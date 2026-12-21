@@ -108,134 +108,58 @@ final class NotificationManager: NSObject, @unchecked Sendable {
             return
         }
 
+        let serverConfig = ConfigManager.shared.config?.serverConfig(forTopic: message.topic)
+        let payload = NotificationPayload.make(message: message, topicConfig: topicConfig, serverConfig: serverConfig)
+
         let content = UNMutableNotificationContent()
-        let emojiPrefix = EmojiTags.emojiPrefix(for: message.tags)
-        // Use plain text versions to strip markdown syntax (macOS notifications don't render markdown)
-        content.title = emojiPrefix + (message.plainTextTitle ?? message.title ?? "\(message.topic)")
-        content.body = message.plainTextMessage ?? message.message ?? "\(message.topic)"
+        content.title = payload.title
+        content.body = payload.body
         applyStyle(for: message.priority, to: content)
 
         if let attachment = createIconAttachment(from: topicConfig) {
             content.attachments = [attachment]
         }
 
-        // Store message body and actions for handling
-        // Find server config for this topic to enable click-to-open-web
-        let serverConfig = ConfigManager.shared.config?.serverConfig(forTopic: message.topic)
-
-        // Determine click URL. Priority order:
-        // 1. `click_url` from topic config (`false`, custom URL)
-        // 2. `click` URL from the message itself
-        // 3. Default server URL
-        let clickUrl: String
-        let isCustomClickUrl: Bool
-
-        switch topicConfig.clickUrl {
-        case .custom(let customUrl):
-            // 1. Highest priority: custom URL from config
-            clickUrl = customUrl
-            isCustomClickUrl = true
-        case .disabled:
-            // 1. Highest priority: disabled from config
-            clickUrl = ""
-            isCustomClickUrl = false // Not applicable
-        case .enabled, .none:
-            // Config doesn't specify an override, so check the message
-            if let messageClickUrl = message.click, !messageClickUrl.isEmpty {
-                // 2. Next priority: URL from the message
-                clickUrl = messageClickUrl
-                isCustomClickUrl = true
-            } else {
-                // 3. Fallback: default server URL
-                clickUrl = serverConfig?.url ?? ""
-                isCustomClickUrl = false
-            }
-        }
-
-        var userInfo: [String: Any] = [
-            "messageBody": message.message ?? "",
-            "topic": message.topic,
-            "serverUrl": clickUrl,
-            "isCustomClickUrl": isCustomClickUrl,
-            "messageId": message.id
-        ]
-
-        // Handle actions: config actions override message actions
-        if let actions = topicConfig.actions, !actions.isEmpty {
-            // Config actions take priority - use them instead of message actions
-            let categoryId = "topic-\(message.topic)-actions"
-            registerCategory(categoryId: categoryId, actions: actions)
-            content.categoryIdentifier = categoryId
+        switch payload.category {
+        case .none:
+            break
+        case .config(let categoryId, let actions):
+            registerCategory(categoryId: categoryId, actions: actions.prefix(NotificationPayload.maxActions).map {
+                (NotificationPayload.configActionIdentifier(forTitle: $0.title), $0.title)
+            })
             Log.info("Using \(actions.count) actions from config for topic \(message.topic)")
-        } else if let messageActions = message.actions, !messageActions.isEmpty {
-            // No config actions - use message actions
-            let categoryId = "msg-\(message.id)-actions"
-            registerCategoryFromMessage(categoryId: categoryId, actions: messageActions)
-            content.categoryIdentifier = categoryId
-
-            // Store action URLs, types, and HTTP details in userInfo for later retrieval
-            var actionUrls: [String: String] = [:]
-            var actionTypes: [String: String] = [:]
-            var actionDetailsJson: [String: String] = [:]
-            for (index, action) in messageActions.enumerated() {
-                let key = "ntfy-action-\(index)"
-                if let url = action.url {
-                    actionUrls[key] = url
-                }
-                actionTypes[key] = action.action
-                if action.action == "http" {
-                    var details: [String: Any] = [:]
-                    details["method"] = action.method ?? "POST"
-                    details["url"] = action.url ?? ""
-                    if let body = action.body {
-                        details["body"] = body
-                    }
-                    if let headers = action.headers {
-                        details["headers"] = headers
-                    }
-                    // Serialize as JSON string for plist compatibility
-                    if let data = try? JSONSerialization.data(withJSONObject: details),
-                       let json = String(data: data, encoding: .utf8) {
-                        actionDetailsJson[key] = json
-                    }
-                }
-            }
-            userInfo["actionUrls"] = actionUrls
-            userInfo["actionTypes"] = actionTypes
-            userInfo["actionDetailsJson"] = actionDetailsJson
-            Log.info("Using \(messageActions.count) actions from message for topic \(message.topic)")
+        case .message(let categoryId, let actions):
+            registerCategory(categoryId: categoryId, actions: actions.prefix(NotificationPayload.maxActions).enumerated().map {
+                (NotificationPayload.messageActionIdentifier(at: $0.offset), $0.element.label)
+            })
+            Log.info("Using \(actions.count) actions from message for topic \(message.topic)")
         }
+        if let categoryId = payload.category.identifier {
+            content.categoryIdentifier = categoryId
+        }
+        content.userInfo = payload.userInfo
 
-        content.userInfo = userInfo
+        post(content, failureMessage: "Failed to show notification")
+    }
 
-        // Create and schedule notification
-        let identifier = UUID().uuidString
+    /// Adds a notification request for immediate delivery
+    private func post(_ content: UNNotificationContent, identifier: String = UUID().uuidString, failureMessage: String) {
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-
         center.add(request) { error in
             if let error = error {
-                Log.error("Failed to show notification: \(error)")
+                Log.error("\(failureMessage): \(error)")
             }
         }
     }
 
     /// Shows a basic notification without topic configuration
     private func showBasicNotification(for message: NtfyMessage) {
+        let payload = NotificationPayload.basic(message: message)
         let content = UNMutableNotificationContent()
-        let emojiPrefix = EmojiTags.emojiPrefix(for: message.tags)
-        // Use plain text versions to strip markdown syntax (macOS notifications don't render markdown)
-        content.title = emojiPrefix + (message.plainTextTitle ?? message.title ?? "ntfy-macos")
-        content.body = message.plainTextMessage ?? message.message ?? ""
+        content.title = payload.title
+        content.body = payload.body
         applyStyle(for: message.priority, to: content)
-
-        let identifier = UUID().uuidString
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-
-        center.add(request) { error in
-            if let error = error {
-                print("Failed to show notification: \(error)")
-            }
-        }
+        post(content, failureMessage: "Failed to show notification")
     }
 
     /// Sets interruption level and sound from the ntfy priority and the configured sounds
@@ -329,14 +253,10 @@ final class NotificationManager: NSObject, @unchecked Sendable {
         }
     }
 
-    /// Registers a notification category with actions from config
-    private func registerCategory(categoryId: String, actions: [NotificationAction]) {
-        let unActions = actions.prefix(4).map { action in
-            UNNotificationAction(
-                identifier: "action-\(action.title.lowercased().replacingOccurrences(of: " ", with: "-"))",
-                title: action.title,
-                options: [.foreground]
-            )
+    /// Registers (or replaces) a notification category with the given (identifier, title) actions
+    private func registerCategory(categoryId: String, actions: [(identifier: String, title: String)]) {
+        let unActions = actions.map { action in
+            UNNotificationAction(identifier: action.identifier, title: action.title, options: [.foreground])
         }
 
         let category = UNNotificationCategory(
@@ -355,47 +275,9 @@ final class NotificationManager: NSObject, @unchecked Sendable {
         }
     }
 
-    /// Registers a notification category with actions from ntfy message
-    private func registerCategoryFromMessage(categoryId: String, actions: [NtfyMessage.NtfyAction]) {
-        let unActions = actions.prefix(4).enumerated().map { (index, action) in
-            UNNotificationAction(
-                identifier: "ntfy-action-\(index)",
-                title: action.label,
-                options: [.foreground]
-            )
-        }
-
-        let category = UNNotificationCategory(
-            identifier: categoryId,
-            actions: unActions,
-            intentIdentifiers: [],
-            options: []
-        )
-
-        center.getNotificationCategories { existingCategories in
-            var categories = existingCategories.filter { $0.identifier != categoryId }
-            categories.insert(category)
-            self.center.setNotificationCategories(categories)
-        }
-    }
-
-    /// Executes an HTTP action from an ntfy message payload
-    private func executeHttpAction(url: URL, details: [String: Any]) {
-        let method = (details["method"] as? String)?.uppercased() ?? "POST"
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-
-        if let headers = details["headers"] as? [String: String] {
-            for (key, value) in headers {
-                request.setValue(value, forHTTPHeaderField: key)
-            }
-        }
-
-        if let body = details["body"] as? String {
-            request.httpBody = body.data(using: .utf8)
-        }
-
-        Log.info("Executing HTTP \(method) action: \(url.absoluteString)")
+    /// Sends the request of an ntfy `http` action
+    private func executeHttpAction(_ request: URLRequest) {
+        Log.info("Executing HTTP \(request.httpMethod ?? "POST") action: \(request.url?.absoluteString ?? "")")
 
         URLSession.shared.dataTask(with: request) { _, response, error in
             if let error = error {
@@ -406,32 +288,20 @@ final class NotificationManager: NSObject, @unchecked Sendable {
         }.resume()
     }
 
-    /// Opens a URL securely by validating its scheme and domain against the allowed values in server config
-    /// - Parameters:
-    ///   - url: The URL to open
-    ///   - topic: The topic name to look up the server config (for per-server security settings)
+    /// Opens a URL if the topic's server allows its scheme and domain
     private func openUrlSecurely(_ url: URL, forTopic topic: String?) {
         let serverConfig = topic.flatMap { ConfigManager.shared.config?.serverConfig(forTopic: $0) }
 
-        // Validate scheme
-        let isSchemeAllowed = serverConfig?.isSchemeAllowed(url) ?? ["http", "https"].contains(url.scheme?.lowercased() ?? "")
-        guard isSchemeAllowed else {
-            let allowedSchemes = serverConfig?.effectiveAllowedSchemes ?? ["http", "https"]
-            Log.info("Refusing to open URL with untrusted scheme: \(url.scheme ?? "nil") (\(url.absoluteString)). Allowed schemes: \(allowedSchemes)")
-            return
-        }
-
-        // Validate domain
-        let isDomainAllowed = serverConfig?.isDomainAllowed(url) ?? true
-        guard isDomainAllowed else {
-            let allowedDomains = serverConfig?.allowedDomains ?? []
-            Log.info("Refusing to open URL with untrusted domain: \(url.host ?? "nil") (\(url.absoluteString)). Allowed domains: \(allowedDomains)")
-            return
-        }
-
-        Log.info("Opening URL: \(url.absoluteString)")
-        DispatchQueue.main.async {
-            NSWorkspace.shared.open(url)
+        switch URLOpenPolicy.evaluate(url, serverConfig: serverConfig) {
+        case .schemeRefused(let allowed):
+            Log.info("Refusing to open URL with untrusted scheme: \(url.scheme ?? "nil") (\(url.absoluteString)). Allowed schemes: \(allowed)")
+        case .domainRefused(let allowed):
+            Log.info("Refusing to open URL with untrusted domain: \(url.host ?? "nil") (\(url.absoluteString)). Allowed domains: \(allowed)")
+        case .allowed:
+            Log.info("Opening URL: \(url.absoluteString)")
+            DispatchQueue.main.async {
+                NSWorkspace.shared.open(url)
+            }
         }
     }
 
@@ -442,13 +312,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
         content.sound = .default
         content.userInfo = ["updateAvailable": true]
 
-        let request = UNNotificationRequest(identifier: "update-\(version)", content: content, trigger: nil)
-
-        center.add(request) { error in
-            if let error = error {
-                Log.error("Failed to show update notification: \(error)")
-            }
-        }
+        post(content, identifier: "update-\(version)", failureMessage: "Failed to show update notification")
     }
 
     func showTestNotification(topic: String) {
@@ -460,14 +324,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
         // The app icon on the left side of the notification is automatically
         // taken from the app bundle's CFBundleIconFile by macOS
 
-        let identifier = UUID().uuidString
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-
-        center.add(request) { error in
-            if let error = error {
-                Log.error("Failed to show test notification: \(error)")
-            }
-        }
+        post(content, failureMessage: "Failed to show test notification")
     }
 }
 
@@ -486,7 +343,6 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let userInfo = response.notification.request.content.userInfo
-        let messageBody = userInfo["messageBody"] as? String ?? ""
         let topic = userInfo["topic"] as? String ?? ""
 
         if userInfo["updateAvailable"] as? Bool == true {
@@ -497,88 +353,42 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
             }
         } else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             // User clicked on the notification itself - open web view
-            openNotificationInWeb(userInfo: userInfo)
+            perform(NotificationResponseAction.forDefaultAction(userInfo: userInfo), topic: topic)
         } else if response.actionIdentifier != UNNotificationDismissActionIdentifier {
-            handleActionResponse(response, messageBody: messageBody, topic: topic)
+            let action = NotificationResponseAction.forAction(
+                identifier: response.actionIdentifier,
+                userInfo: userInfo,
+                topicConfig: ConfigManager.shared.topicConfig(for: topic)
+            )
+            perform(action, topic: topic)
         }
 
-        // Clear badge when user interacts with a notification
+
         center.setBadgeCount(0) { _ in }
 
         completionHandler()
     }
 
-    private func openNotificationInWeb(userInfo: [AnyHashable: Any]) {
-        guard let serverUrl = userInfo["serverUrl"] as? String, !serverUrl.isEmpty,
-              let topic = userInfo["topic"] as? String else {
-            return
-        }
-
-        let isCustomClickUrl = userInfo["isCustomClickUrl"] as? Bool ?? false
-
-        // If custom URL, use it directly; otherwise append topic to server URL
-        let webUrlString = isCustomClickUrl ? serverUrl : "\(serverUrl)/\(topic)"
-        if let url = URL(string: webUrlString) {
+    private func perform(_ action: NotificationResponseAction, topic: String) {
+        switch action {
+        case .none:
+            break
+        case .openURL(let url):
             openUrlSecurely(url, forTopic: topic)
-        }
-    }
-
-    private func handleActionResponse(_ response: UNNotificationResponse, messageBody: String, topic: String) {
-        let actionIdentifier = response.actionIdentifier
-        let userInfo = response.notification.request.content.userInfo
-
-        // Check for ntfy message actions
-        if actionIdentifier.hasPrefix("ntfy-action-") {
-            let actionTypes = userInfo["actionTypes"] as? [String: String] ?? [:]
-            let actionType = actionTypes[actionIdentifier] ?? "view"
-
-            if actionType == "http",
-               let actionDetailsJson = userInfo["actionDetailsJson"] as? [String: String],
-               let jsonString = actionDetailsJson[actionIdentifier],
-               let jsonData = jsonString.data(using: .utf8),
-               let details = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
-               let urlString = details["url"] as? String,
-               let url = URL(string: urlString) {
-                executeHttpAction(url: url, details: details)
-            } else if let actionUrls = userInfo["actionUrls"] as? [String: String],
-                      let urlString = actionUrls[actionIdentifier],
-                      let url = URL(string: urlString) {
-                Log.info("Opening URL from ntfy action: \(urlString)")
-                openUrlSecurely(url, forTopic: topic)
-            }
-            return
-        }
-
-        // Handle config-based actions
-        guard let topicConfig = ConfigManager.shared.topicConfig(for: topic),
-              let actions = topicConfig.actions else {
-            return
-        }
-
-        let matchingAction = actions.first { action in
-            let actionId = "action-\(action.title.lowercased().replacingOccurrences(of: " ", with: "-"))"
-            return actionId == actionIdentifier
-        }
-
-        if let action = matchingAction {
-            if action.type == "script", let path = action.path {
-                Log.info("Executing action script: \(path)")
-                scriptRunner?.runScript(at: path, withArgument: messageBody, extraEnv: nil)
-            } else if action.type == "view", let urlString = action.url, let url = URL(string: urlString) {
-                Log.info("Opening URL from config action: \(urlString)")
-                openUrlSecurely(url, forTopic: topic)
-            } else if action.type == "shortcut", let name = action.name {
-                Log.info("Running shortcut from config action: \(name)")
-                scriptRunner?.runShortcut(named: name, withInput: messageBody)
-            } else if action.type == "applescript" {
-                if let scriptSource = action.script {
-                    Log.info("Running inline AppleScript from config action")
-                    scriptRunner?.runAppleScript(source: scriptSource)
-                } else if let path = action.path {
-                    Log.info("Running AppleScript file from config action: \(path)")
-                    scriptRunner?.runAppleScriptFile(at: path)
-                }
-            }
+        case .http(let request):
+            executeHttpAction(request)
+        case .script(let path, let argument):
+            Log.info("Executing action script: \(path)")
+            scriptRunner?.runScript(at: path, withArgument: argument, extraEnv: nil)
+        case .shortcut(let name, let input):
+            Log.info("Running shortcut from config action: \(name)")
+            scriptRunner?.runShortcut(named: name, withInput: input)
+        case .appleScript(let source):
+            Log.info("Running inline AppleScript from config action")
+            scriptRunner?.runAppleScript(source: source)
+        case .appleScriptFile(let path):
+            Log.info("Running AppleScript file from config action: \(path)")
+            scriptRunner?.runAppleScriptFile(at: path)
         }
     }
 }

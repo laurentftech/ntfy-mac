@@ -552,75 +552,29 @@ class StatusBarController: NSObject {
     }
 
     private func refreshMainStatus() {
-        // Disabled servers are listed in the submenu but don't count toward the overall status
-        let activeStatuses = serverStatuses.values.filter { $0.isEnabled }
-        let totalServers = activeStatuses.count
-        let connectedServers = activeStatuses.filter { $0.state == .connected }.count
-        let connectingServers = activeStatuses.filter { $0.state == .connecting }.count
-        let disconnectedServers = activeStatuses.filter { $0.state == .disconnected }.count
-        let totalTopics = activeStatuses.flatMap { $0.topics }.count
+        let summary = StatusSummary.make(from: Array(serverStatuses.values))
+        updateMenuBarIcon(hasDisconnected: summary.hasDisconnected)
 
-        updateMenuBarIcon(hasDisconnected: disconnectedServers > 0)
-
-        let attributedTitle = NSMutableAttributedString()
-        let textAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 13)
-        ]
-
-        if totalServers == 0 {
-            statusMenuItem?.attributedTitle = NSAttributedString(
-                string: serverStatuses.isEmpty ? "No servers configured" : "All servers disabled",
-                attributes: textAttrs
-            )
-        } else if connectedServers == totalServers {
-            // Green indicator for all connected
-            let statusAttrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.systemGreen,
-                .font: NSFont.systemFont(ofSize: 13)
-            ]
-            attributedTitle.append(NSAttributedString(string: "● ", attributes: statusAttrs))
-
-            let topicText = totalTopics == 1 ? "topic" : "topics"
-            let serverText = totalServers == 1 ? "server" : "servers"
-            attributedTitle.append(NSAttributedString(
-                string: "\(totalTopics) \(topicText) on \(totalServers) \(serverText)",
-                attributes: textAttrs
-            ))
-            statusMenuItem?.attributedTitle = attributedTitle
-        } else if connectingServers > 0 && disconnectedServers == 0 && connectedServers == 0 {
-            // All servers are still connecting (flashing orange)
-            let statusAttrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: connectingAnimationVisible ? NSColor.systemOrange : NSColor.clear,
-                .font: NSFont.systemFont(ofSize: 13)
-            ]
-            attributedTitle.append(NSAttributedString(string: "● ", attributes: statusAttrs))
-            attributedTitle.append(NSAttributedString(string: "Connecting...", attributes: textAttrs))
-            statusMenuItem?.attributedTitle = attributedTitle
-        } else if disconnectedServers > 0 {
-            // Some servers disconnected (red indicator)
-            let statusAttrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.systemRed,
-                .font: NSFont.systemFont(ofSize: 13)
-            ]
-            attributedTitle.append(NSAttributedString(string: "● ", attributes: statusAttrs))
-            attributedTitle.append(NSAttributedString(
-                string: "\(connectedServers)/\(totalServers) servers connected",
-                attributes: textAttrs
-            ))
-            statusMenuItem?.attributedTitle = attributedTitle
-        } else {
-            // Mixed state: some connected, some connecting (orange)
-            let statusAttrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: connectingAnimationVisible ? NSColor.systemOrange : NSColor.clear,
-                .font: NSFont.systemFont(ofSize: 13)
-            ]
-            attributedTitle.append(NSAttributedString(string: "● ", attributes: statusAttrs))
-            attributedTitle.append(NSAttributedString(
-                string: "\(connectedServers)/\(totalServers) servers connected",
-                attributes: textAttrs
-            ))
-            statusMenuItem?.attributedTitle = attributedTitle
+        let font = NSFont.systemFont(ofSize: 13)
+        let indicatorColor: NSColor
+        switch summary.indicator {
+        case .none:
+            statusMenuItem?.attributedTitle = NSAttributedString(string: summary.text, attributes: [.font: font])
+            return
+        case .green:
+            indicatorColor = .systemGreen
+        case .red:
+            indicatorColor = .systemRed
+        case .orangeFlashing:
+            indicatorColor = connectingAnimationVisible ? .systemOrange : .clear
         }
+
+        let attributedTitle = NSMutableAttributedString(
+            string: "● ",
+            attributes: [.foregroundColor: indicatorColor, .font: font]
+        )
+        attributedTitle.append(NSAttributedString(string: summary.text, attributes: [.font: font]))
+        statusMenuItem?.attributedTitle = attributedTitle
     }
 
     private func refreshServersSubmenu() {
@@ -701,5 +655,46 @@ class StatusBarController: NSObject {
                 serversSubmenu?.addItem(topicItem)
             }
         }
+    }
+}
+
+/// The overall status line at the top of the status bar menu, derived from each server's status.
+/// Disabled servers are listed in the submenu but don't count toward the overall status.
+struct StatusSummary: Equatable {
+    enum Indicator: Equatable {
+        case none            // no dot
+        case green           // every enabled server is connected
+        case orangeFlashing  // still connecting, nothing lost
+        case red             // at least one server lost its connection
+    }
+
+    let indicator: Indicator
+    let text: String
+    /// Whether the menu bar icon should show the "disconnected" bell.
+    let hasDisconnected: Bool
+
+    static func make(from statuses: [StatusBarController.ServerConnectionStatus]) -> StatusSummary {
+        let active = statuses.filter { $0.isEnabled }
+        let total = active.count
+        let connected = active.filter { $0.state == .connected }.count
+        let disconnected = active.filter { $0.state == .disconnected }.count
+        let topics = active.flatMap { $0.topics }.count
+
+        if total == 0 {
+            let text = statuses.isEmpty ? "No servers configured" : "All servers disabled"
+            return StatusSummary(indicator: .none, text: text, hasDisconnected: false)
+        }
+        if connected == total {
+            let topicText = topics == 1 ? "topic" : "topics"
+            let serverText = total == 1 ? "server" : "servers"
+            return StatusSummary(indicator: .green, text: "\(topics) \(topicText) on \(total) \(serverText)", hasDisconnected: false)
+        }
+        if disconnected > 0 {
+            return StatusSummary(indicator: .red, text: "\(connected)/\(total) servers connected", hasDisconnected: true)
+        }
+        if connected == 0 {
+            return StatusSummary(indicator: .orangeFlashing, text: "Connecting...", hasDisconnected: false)
+        }
+        return StatusSummary(indicator: .orangeFlashing, text: "\(connected)/\(total) servers connected", hasDisconnected: false)
     }
 }
