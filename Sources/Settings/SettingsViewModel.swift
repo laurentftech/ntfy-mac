@@ -10,10 +10,14 @@ struct EditableServer: Identifiable {
     var fetchMissed: Bool
     var topics: [EditableTopic]
 
+    // Not editable in Settings; carried over so saving doesn't drop them from the YAML
+    var allowedSchemes: [String]?
+    var allowedDomains: [String]?
+
     // Track original URL for Keychain cleanup on rename
     var originalUrl: String?
 
-    init(id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, enabled: Bool = true, fetchMissed: Bool = false, topics: [EditableTopic] = [], originalUrl: String? = nil) {
+    init(id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, enabled: Bool = true, fetchMissed: Bool = false, topics: [EditableTopic] = [], allowedSchemes: [String]? = nil, allowedDomains: [String]? = nil, originalUrl: String? = nil) {
         self.id = id
         self.url = url
         self.token = token
@@ -21,6 +25,8 @@ struct EditableServer: Identifiable {
         self.enabled = enabled
         self.fetchMissed = fetchMissed
         self.topics = topics
+        self.allowedSchemes = allowedSchemes
+        self.allowedDomains = allowedDomains
         self.originalUrl = originalUrl
     }
 }
@@ -144,6 +150,8 @@ class SettingsViewModel: ObservableObject {
                         actions: topic.actions
                     )
                 },
+                allowedSchemes: server.allowedSchemes,
+                allowedDomains: server.allowedDomains,
                 originalUrl: server.url
             )
         }
@@ -314,6 +322,8 @@ extension EditableServer {
             url: url,
             token: yamlToken,
             topics: topicConfigs,
+            allowedSchemes: allowedSchemes,
+            allowedDomains: allowedDomains,
             fetchMissed: fetchMissed ? true : nil,
             enabled: enabled ? nil : false
         )

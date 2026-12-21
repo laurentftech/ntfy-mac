@@ -14,6 +14,18 @@ final class ServerEnabledTests: XCTestCase {
         XCTAssertFalse(server.toServerConfig().isEnabled)
     }
 
+    func testUrlRestrictionsSurviveSave() {
+        let server = EditableServer(
+            url: "https://ntfy.sh",
+            topics: [EditableTopic(name: "alerts")],
+            allowedSchemes: ["https"],
+            allowedDomains: ["example.com"]
+        )
+        let config = server.toServerConfig()
+        XCTAssertEqual(config.allowedSchemes, ["https"])
+        XCTAssertEqual(config.allowedDomains, ["example.com"])
+    }
+
     @MainActor
     func testDisabledServerStatusIsDisabledEvenWhenConnected() {
         var status = StatusBarController.ServerConnectionStatus(
