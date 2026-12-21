@@ -15,15 +15,17 @@ final class EditShortcutTests: XCTestCase {
         XCTAssertEqual(mainMenu.items.count, 2)
         XCTAssertTrue(mainMenu.items[0] === existing)
         let menu = try XCTUnwrap(mainMenu.items[1].submenu)
-        for (title, key, action) in [
-            ("Cut", "x", #selector(NSText.cut(_:))),
-            ("Copy", "c", #selector(NSText.copy(_:))),
-            ("Paste", "v", #selector(NSText.paste(_:))),
-            ("Select All", "a", #selector(NSText.selectAll(_:)))
+        for (title, key, modifiers, action) in [
+            ("Undo", "z", NSEvent.ModifierFlags.command, Selector(("undo:"))),
+            ("Redo", "z", [.command, .shift], Selector(("redo:"))),
+            ("Cut", "x", .command, #selector(NSText.cut(_:))),
+            ("Copy", "c", .command, #selector(NSText.copy(_:))),
+            ("Paste", "v", .command, #selector(NSText.paste(_:))),
+            ("Select All", "a", .command, #selector(NSText.selectAll(_:)))
         ] {
             let item = try XCTUnwrap(menu.item(withTitle: title))
             XCTAssertEqual(item.keyEquivalent, key)
-            XCTAssertEqual(item.keyEquivalentModifierMask, .command)
+            XCTAssertEqual(item.keyEquivalentModifierMask, modifiers)
             XCTAssertEqual(item.action, action)
             XCTAssertNil(item.target)
         }

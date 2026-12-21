@@ -71,13 +71,22 @@ class StatusBarController: NSObject {
     }
 
     /// Accessory apps need an Edit menu for AppKit text controls to receive the standard
-    /// Command-X/C/V actions through the responder chain.
+    /// Command-Z/X/C/V/A actions through the responder chain.
     static func installEditMenu(in mainMenu: NSMenu) {
         let identifier = NSUserInterfaceItemIdentifier("ntfy.editMenu")
         guard !mainMenu.items.contains(where: { $0.identifier == identifier }) else { return }
         let editMenuItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
         editMenuItem.identifier = identifier
         let editMenu = NSMenu(title: "Edit")
+
+        // Undo/redo are dispatched to the first responder, which forwards them to its UndoManager.
+        let undoItem = NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        undoItem.keyEquivalentModifierMask = .command
+        editMenu.addItem(undoItem)
+        let redoItem = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redoItem.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redoItem)
+        editMenu.addItem(.separator())
 
         for (title, action, key) in [
             ("Cut", #selector(NSText.cut(_:)), "x"),
