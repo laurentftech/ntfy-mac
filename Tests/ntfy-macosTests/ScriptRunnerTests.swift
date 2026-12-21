@@ -245,4 +245,66 @@ final class ScriptRunnerTests: XCTestCase {
         }
         XCTAssertNotEqual(first.deletingLastPathComponent(), second.deletingLastPathComponent())
     }
+
+    // MARK: - Asynchronous runs
+
+    /// Waits until `url` exists; the async runners report nothing back, so tests watch for a side effect.
+    private func waitForFile(_ url: URL, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !FileManager.default.fileExists(atPath: url.path), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "\(url.lastPathComponent) was not created", file: file, line: line)
+    }
+
+    func testRunScriptAsyncPassesArgumentAndEnvironment() throws {
+        let output = tempDir.appendingPathComponent("out.txt")
+        let script = tempDir.appendingPathComponent("write.sh")
+        try "#!/bin/sh\necho \"$1|$NTFY_TOPIC\" > \"$OUT.tmp\" && mv \"$OUT.tmp\" \"$OUT\"\n".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+        runner.runScript(at: script.path, withArgument: "it's here", extraEnv: ["NTFY_TOPIC": "alerts", "OUT": output.path])
+
+        waitForFile(output)
+        XCTAssertEqual(try String(contentsOf: output, encoding: .utf8), "it's here|alerts\n")
+    }
+
+    func testRunScriptAsyncToleratesFailingScript() throws {
+        let marker = tempDir.appendingPathComponent("ran")
+        let script = tempDir.appendingPathComponent("fail.sh")
+        try "#!/bin/sh\ntouch \"$1\"\necho oops >&2\nexit 3\n".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+        runner.runScript(at: script.path, withArgument: marker.path)
+        waitForFile(marker)
+    }
+
+    func testRunAppleScriptInline() {
+        let marker = tempDir.appendingPathComponent("inline")
+        runner.runAppleScript(source: "do shell script \"touch \" & quoted form of \"\(marker.path)\"\nreturn \"done\"")
+        waitForFile(marker)
+    }
+
+    func testRunAppleScriptFile() throws {
+        let marker = tempDir.appendingPathComponent("from-file")
+        let script = tempDir.appendingPathComponent("touch.applescript")
+        try "do shell script \"touch \" & quoted form of \"\(marker.path)\"".write(to: script, atomically: true, encoding: .utf8)
+
+        runner.runAppleScriptFile(at: script.path)
+        waitForFile(marker)
+    }
+
+    func testRunAppleScriptFailuresAreHandled() throws {
+        // Neither call may crash; there is no side effect to observe beyond the log
+        let bad = tempDir.appendingPathComponent("bad.applescript")
+        try "this is not applescript (".write(to: bad, atomically: true, encoding: .utf8)
+        runner.runAppleScript(source: "error \"boom\" number 42")
+        runner.runAppleScriptFile(at: bad.path)
+        runner.runAppleScriptFile(at: tempDir.appendingPathComponent("missing.applescript").path)
+
+        // Wait for a later inline script so the failing ones above have finished on the utility queue
+        let marker = tempDir.appendingPathComponent("after")
+        runner.runAppleScript(source: "do shell script \"sleep 0.5; touch \" & quoted form of \"\(marker.path)\"")
+        waitForFile(marker)
+    }
 }
