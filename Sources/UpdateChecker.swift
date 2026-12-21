@@ -6,7 +6,7 @@ final class UpdateChecker {
     static let shared = UpdateChecker()
 
     static let latestReleaseURL = URL(string: "https://api.github.com/repos/laurentftech/ntfy-macos/releases/latest")!
-    static let releasePagePrefix = "https://github.com/laurentftech/ntfy-macos/releases/"
+    nonisolated static let releasePagePrefix = "https://github.com/laurentftech/ntfy-macos/releases/"
     static let upgradeCommand = "brew update && brew upgrade ntfy-macos && brew services restart ntfy-macos"
 
     private static let initialDelay: TimeInterval = 30
@@ -67,8 +67,7 @@ final class UpdateChecker {
 
         guard Self.isVersion(release.tagName, newerThan: AppConstants.effectiveVersion) else { return }
 
-        // Only link to this repository's release pages
-        let releaseURL = release.htmlUrl.hasPrefix(Self.releasePagePrefix) ? release.htmlUrl : Self.releasePagePrefix + "latest"
+        let releaseURL = Self.safeReleaseURL(release.htmlUrl)
 
         Log.info("Update available: \(release.tagName) (current: \(AppConstants.effectiveVersion))")
         StatusBarController.shared.showUpdateAvailable(version: release.tagName, releaseURL: releaseURL)
@@ -80,7 +79,8 @@ final class UpdateChecker {
         }
     }
 
-    private func fetchLatestRelease() async throws -> Release {
+    /// Fetches the latest release from GitHub. Internal for testing.
+    func fetchLatestRelease() async throws -> Release {
         var request = URLRequest(url: Self.latestReleaseURL)
         request.timeoutInterval = 15
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -91,6 +91,11 @@ final class UpdateChecker {
             throw URLError(.badServerResponse)
         }
         return try JSONDecoder().decode(Release.self, from: data)
+    }
+
+    /// Only link to this repository's release pages; anything else falls back to the latest release page.
+    nonisolated static func safeReleaseURL(_ htmlUrl: String) -> String {
+        htmlUrl.hasPrefix(releasePagePrefix) ? htmlUrl : releasePagePrefix + "latest"
     }
 
     // MARK: - Version Comparison
