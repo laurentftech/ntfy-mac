@@ -32,6 +32,10 @@ struct ServerDetailView: View {
                         .disabled(isLocked)
                 }
 
+                Toggle("Enable", isOn: $server.enabled)
+                    .foregroundStyle(.secondary)
+                    .disabled(isLocked)
+
                 HStack {
                     if server.token.isEmpty {
                         Text("Token: not configured")

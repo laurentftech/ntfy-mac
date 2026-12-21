@@ -6,17 +6,19 @@ struct EditableServer: Identifiable {
     var url: String
     var token: String
     var storeInKeychain: Bool
+    var enabled: Bool
     var fetchMissed: Bool
     var topics: [EditableTopic]
 
     // Track original URL for Keychain cleanup on rename
     var originalUrl: String?
 
-    init(id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, fetchMissed: Bool = false, topics: [EditableTopic] = [], originalUrl: String? = nil) {
+    init(id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, enabled: Bool = true, fetchMissed: Bool = false, topics: [EditableTopic] = [], originalUrl: String? = nil) {
         self.id = id
         self.url = url
         self.token = token
         self.storeInKeychain = storeInKeychain
+        self.enabled = enabled
         self.fetchMissed = fetchMissed
         self.topics = topics
         self.originalUrl = originalUrl
@@ -128,6 +130,7 @@ class SettingsViewModel: ObservableObject {
                 url: server.url,
                 token: tokenValue,
                 storeInKeychain: hasKeychainToken,
+                enabled: server.isEnabled,
                 fetchMissed: server.fetchMissed ?? false,
                 topics: server.topics.map { topic in
                     EditableTopic(
@@ -208,7 +211,8 @@ class SettingsViewModel: ObservableObject {
                 url: server.url,
                 token: yamlToken,
                 topics: topicConfigs,
-                fetchMissed: server.fetchMissed ? true : nil
+                fetchMissed: server.fetchMissed ? true : nil,
+                enabled: server.enabled ? nil : false
             )
         }
 

@@ -77,6 +77,19 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(server.topics.count, 2)
         XCTAssertEqual(server.topics[0].name, "topic1")
         XCTAssertEqual(server.topics[1].name, "topic2")
+        XCTAssertTrue(server.isEnabled)
+    }
+
+    func testServerConfigCanBeDisabled() throws {
+        let yaml = """
+        url: https://ntfy.sh
+        enabled: false
+        topics:
+          - name: alerts
+        """
+        let server = try YAMLDecoder().decode(ServerConfig.self, from: yaml)
+
+        XCTAssertFalse(server.isEnabled)
     }
 
     func testAppConfigDecoding() throws {

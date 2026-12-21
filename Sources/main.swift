@@ -146,7 +146,7 @@ final class NtfyMacOS: NtfyClientDelegate, @unchecked Sendable {
         }
 
         // Initialize status bar with server info
-        let serverInfos = config.servers.map { server in
+        let serverInfos = config.servers.filter(\.isEnabled).map { server in
             (url: server.url, topics: server.topics.map { $0.name })
         }
         Task { @MainActor in
@@ -157,7 +157,7 @@ final class NtfyMacOS: NtfyClientDelegate, @unchecked Sendable {
 
         // Create clients for each server, grouping topics by fetch_missed setting
         for serverConfig in config.servers {
-            guard !serverConfig.topics.isEmpty else { continue }
+            guard serverConfig.isEnabled, !serverConfig.topics.isEmpty else { continue }
 
             let authToken = ConfigManager.shared.getAuthToken(forServer: serverConfig.url)
 
