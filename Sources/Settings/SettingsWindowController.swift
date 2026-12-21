@@ -10,27 +10,7 @@ class SettingsWindowController {
 
     private init() {}
 
-    static func installCloseShortcut(in mainMenu: NSMenu) {
-        let identifier = NSUserInterfaceItemIdentifier("ntfy.closeWindowMenu")
-        guard !mainMenu.items.contains(where: { $0.identifier == identifier }) else { return }
-
-        let windowItem = NSMenuItem(title: "Window", action: nil, keyEquivalent: "")
-        windowItem.identifier = identifier
-        let windowMenu = NSMenu(title: "Window")
-        windowMenu.addItem(NSMenuItem(
-            title: "Close Window",
-            action: #selector(NSWindow.performClose(_:)),
-            keyEquivalent: "w"
-        ))
-        windowItem.submenu = windowMenu
-        mainMenu.addItem(windowItem)
-    }
-
     func showSettings() {
-        let mainMenu = NSApp.mainMenu ?? NSMenu()
-        Self.installCloseShortcut(in: mainMenu)
-        NSApp.mainMenu = mainMenu
-
         // Reuse existing window if visible
         if let existingWindow = window, existingWindow.isVisible {
             existingWindow.makeKeyAndOrderFront(nil)

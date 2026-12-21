@@ -9,8 +9,8 @@ final class SettingsShortcutTests: XCTestCase {
         let existing = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
         mainMenu.addItem(existing)
 
-        SettingsWindowController.installCloseShortcut(in: mainMenu)
-        SettingsWindowController.installCloseShortcut(in: mainMenu)
+        StatusBarController.installWindowMenu(in: mainMenu)
+        StatusBarController.installWindowMenu(in: mainMenu)
 
         XCTAssertEqual(mainMenu.items.count, 2)
         XCTAssertTrue(mainMenu.items[0] === existing)
@@ -20,5 +20,18 @@ final class SettingsShortcutTests: XCTestCase {
         XCTAssertEqual(close.keyEquivalent, "w")
         XCTAssertEqual(close.keyEquivalentModifierMask, .command)
         XCTAssertNil(close.target)
+    }
+}
+
+final class MainMenuTests: XCTestCase {
+    @MainActor
+    func testInstallStandardMenusAddsEditAndWindowMenusOnce() {
+        let mainMenu = NSMenu()
+
+        StatusBarController.installStandardMenus(in: mainMenu)
+        StatusBarController.installStandardMenus(in: mainMenu)
+
+        let titles = mainMenu.items.map(\.title)
+        XCTAssertEqual(titles, ["Edit", "Window"])
     }
 }

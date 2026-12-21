@@ -51,7 +51,7 @@ class StatusBarController: NSObject {
 
     func setup() {
         let mainMenu = NSApp.mainMenu ?? NSMenu()
-        Self.installEditMenu(in: mainMenu)
+        Self.installStandardMenus(in: mainMenu)
         NSApp.mainMenu = mainMenu
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
@@ -68,6 +68,33 @@ class StatusBarController: NSObject {
         }
 
         setupMenu()
+    }
+
+    /// Accessory apps never show a menu bar, but AppKit still routes key equivalents
+    /// through `NSApp.mainMenu`. Installing the standard menus here gives every window
+    /// (Settings, About) the usual editing and window shortcuts.
+    static func installStandardMenus(in mainMenu: NSMenu) {
+        installEditMenu(in: mainMenu)
+        installWindowMenu(in: mainMenu)
+    }
+
+    /// Command-W closes the key window (Settings, About) while the menu-bar app keeps running.
+    static func installWindowMenu(in mainMenu: NSMenu) {
+        let identifier = NSUserInterfaceItemIdentifier("ntfy.windowMenu")
+        guard !mainMenu.items.contains(where: { $0.identifier == identifier }) else { return }
+
+        let windowItem = NSMenuItem(title: "Window", action: nil, keyEquivalent: "")
+        windowItem.identifier = identifier
+        let windowMenu = NSMenu(title: "Window")
+        let closeItem = NSMenuItem(
+            title: "Close Window",
+            action: #selector(NSWindow.performClose(_:)),
+            keyEquivalent: "w"
+        )
+        closeItem.keyEquivalentModifierMask = .command
+        windowMenu.addItem(closeItem)
+        windowItem.submenu = windowMenu
+        mainMenu.addItem(windowItem)
     }
 
     /// Accessory apps need an Edit menu for AppKit text controls to receive the standard
