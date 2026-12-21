@@ -93,6 +93,19 @@ final class ConfigValidatorTests: XCTestCase {
         }
     }
     
+    func testValidateWithWhitespaceOnlyTopicName() {
+        let config = AppConfig(
+            servers: [
+                ServerConfig(
+                    url: "https://ntfy.sh",
+                    topics: [TopicConfig(name: " \n\t")]
+                )
+            ]
+        )
+
+        XCTAssertThrowsError(try ConfigValidator.validate(config))
+    }
+
     func testValidateWithDuplicateTopicNames() {
         let config = AppConfig(
             servers: [

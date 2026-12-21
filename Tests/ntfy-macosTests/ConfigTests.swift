@@ -38,7 +38,7 @@ final class ConfigTests: XCTestCase {
 
     func testTopicConfigDecoding() throws {
         let yaml = """
-        name: alerts
+        name: " \talerts\r\n "
         icon_symbol: bell.fill
         silent: true
         click_url: false

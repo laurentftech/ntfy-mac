@@ -30,7 +30,7 @@ struct TopicConfig: Codable {
     let fetchMissed: Bool?
 
     init(name: String, iconPath: String? = nil, iconSymbol: String? = nil, autoRunScript: String? = nil, silent: Bool? = nil, clickUrl: ClickUrlConfig? = nil, actions: [NotificationAction]? = nil, fetchMissed: Bool? = nil) {
-        self.name = name
+        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.iconPath = iconPath
         self.iconSymbol = iconSymbol
         self.autoRunScript = autoRunScript
@@ -38,6 +38,20 @@ struct TopicConfig: Codable {
         self.clickUrl = clickUrl
         self.actions = actions
         self.fetchMissed = fetchMissed
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            name: try container.decode(String.self, forKey: .name),
+            iconPath: try container.decodeIfPresent(String.self, forKey: .iconPath),
+            iconSymbol: try container.decodeIfPresent(String.self, forKey: .iconSymbol),
+            autoRunScript: try container.decodeIfPresent(String.self, forKey: .autoRunScript),
+            silent: try container.decodeIfPresent(Bool.self, forKey: .silent),
+            clickUrl: try container.decodeIfPresent(ClickUrlConfig.self, forKey: .clickUrl),
+            actions: try container.decodeIfPresent([NotificationAction].self, forKey: .actions),
+            fetchMissed: try container.decodeIfPresent(Bool.self, forKey: .fetchMissed)
+        )
     }
 
     enum CodingKeys: String, CodingKey {
@@ -309,7 +323,15 @@ struct ConfigValidator {
                     userInfo: [NSLocalizedDescriptionKey: "Server \(server.url) has no topics configured"]
                 ))
             }
-            
+
+            guard !server.topics.contains(where: { $0.name.isEmpty }) else {
+                throw ConfigError.decodingError(NSError(
+                    domain: "ConfigValidator",
+                    code: 6,
+                    userInfo: [NSLocalizedDescriptionKey: "Server \(server.url) has an empty topic name"]
+                ))
+            }
+
             // Validate unique topic names per server
             let topicNames = server.topics.map { $0.name }
             if topicNames.count != Set(topicNames).count {
