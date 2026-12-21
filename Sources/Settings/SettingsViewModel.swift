@@ -190,31 +190,7 @@ class SettingsViewModel: ObservableObject {
         }
 
         // Build AppConfig
-        let serverConfigs = servers.map { server in
-            let topicConfigs = server.topics.map { topic in
-                TopicConfig(
-                    name: topic.name,
-                    iconPath: topic.iconPath,
-                    iconSymbol: topic.iconSymbol,
-                    autoRunScript: topic.autoRunScript,
-                    silent: topic.silent,
-                    clickUrl: topic.clickUrl,
-                    actions: topic.actions,
-                    fetchMissed: topic.fetchMissed
-                )
-            }
-
-            // If storing in Keychain, don't write token to YAML
-            let yamlToken: String? = server.storeInKeychain ? nil : (server.token.isEmpty ? nil : server.token)
-
-            return ServerConfig(
-                url: server.url,
-                token: yamlToken,
-                topics: topicConfigs,
-                fetchMissed: server.fetchMissed ? true : nil,
-                enabled: server.enabled ? nil : false
-            )
-        }
+        let serverConfigs = servers.map { $0.toServerConfig() }
 
         // check_for_updates isn't editable in Settings; carry it over so saving doesn't drop it
         let appConfig = AppConfig(
@@ -311,5 +287,35 @@ class SettingsViewModel: ObservableObject {
     func selectedServerIndex() -> Int? {
         guard let id = selectedServerID else { return nil }
         return servers.firstIndex { $0.id == id }
+    }
+}
+
+extension EditableServer {
+    /// Converts the edited server back to its config form. Defaults are written as `nil`
+    /// so they don't appear in the YAML (e.g. `enabled` is only written when `false`).
+    func toServerConfig() -> ServerConfig {
+        let topicConfigs = topics.map { topic in
+            TopicConfig(
+                name: topic.name,
+                iconPath: topic.iconPath,
+                iconSymbol: topic.iconSymbol,
+                autoRunScript: topic.autoRunScript,
+                silent: topic.silent,
+                clickUrl: topic.clickUrl,
+                actions: topic.actions,
+                fetchMissed: topic.fetchMissed
+            )
+        }
+
+        // If storing in Keychain, don't write token to YAML
+        let yamlToken: String? = storeInKeychain ? nil : (token.isEmpty ? nil : token)
+
+        return ServerConfig(
+            url: url,
+            token: yamlToken,
+            topics: topicConfigs,
+            fetchMissed: fetchMissed ? true : nil,
+            enabled: enabled ? nil : false
+        )
     }
 }

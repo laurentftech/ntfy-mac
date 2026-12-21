@@ -146,8 +146,8 @@ final class NtfyMacOS: NtfyClientDelegate, @unchecked Sendable {
         }
 
         // Initialize status bar with server info
-        let serverInfos = config.servers.filter(\.isEnabled).map { server in
-            (url: server.url, topics: server.topics.map { $0.name })
+        let serverInfos = config.servers.map { server in
+            (url: server.url, topics: server.topics.map { $0.name }, enabled: server.isEnabled)
         }
         Task { @MainActor in
             StatusBarController.shared.initializeServers(servers: serverInfos)

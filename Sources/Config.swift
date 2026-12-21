@@ -205,11 +205,14 @@ struct AppConfig: Codable {
         servers.flatMap { $0.topics }
     }
 
-    /// Finds the server config that contains a given topic
+    /// Finds the server config that contains a given topic.
+    /// When several servers declare the same topic, an enabled server wins over a disabled one,
+    /// since messages can only come from servers we are connected to.
     func serverConfig(forTopic topicName: String) -> ServerConfig? {
-        return servers.first { server in
+        let matches = servers.filter { server in
             server.topics.contains { $0.name == topicName }
         }
+        return matches.first(where: \.isEnabled) ?? matches.first
     }
 }
 
@@ -581,6 +584,6 @@ final class ConfigManager: @unchecked Sendable {
 
     /// Finds a topic configuration by name (searches all servers)
     func topicConfig(for topicName: String) -> TopicConfig? {
-        return config?.allTopics.first { $0.name == topicName }
+        return config?.serverConfig(forTopic: topicName)?.topics.first { $0.name == topicName }
     }
 }

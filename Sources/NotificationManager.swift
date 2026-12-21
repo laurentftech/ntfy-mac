@@ -121,9 +121,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
 
         // Store message body and actions for handling
         // Find server config for this topic to enable click-to-open-web
-        let serverConfig = ConfigManager.shared.config?.servers.first { server in
-            server.topics.contains { $0.name == message.topic }
-        }
+        let serverConfig = ConfigManager.shared.config?.serverConfig(forTopic: message.topic)
 
         // Determine click URL. Priority order:
         // 1. `click_url` from topic config (`false`, custom URL)

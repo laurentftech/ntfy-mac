@@ -32,8 +32,7 @@ struct ServerDetailView: View {
                         .disabled(isLocked)
                 }
 
-                Toggle("Enable", isOn: $server.enabled)
-                    .foregroundStyle(.secondary)
+                Toggle("Enabled", isOn: $server.enabled)
                     .disabled(isLocked)
 
                 HStack {
