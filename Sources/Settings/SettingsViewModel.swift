@@ -6,19 +6,27 @@ struct EditableServer: Identifiable {
     var url: String
     var token: String
     var storeInKeychain: Bool
+    var enabled: Bool
     var fetchMissed: Bool
     var topics: [EditableTopic]
+
+    // Not editable in Settings; carried over so saving doesn't drop them from the YAML
+    var allowedSchemes: [String]?
+    var allowedDomains: [String]?
 
     // Track original URL for Keychain cleanup on rename
     var originalUrl: String?
 
-    init(id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, fetchMissed: Bool = false, topics: [EditableTopic] = [], originalUrl: String? = nil) {
+    init(id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, enabled: Bool = true, fetchMissed: Bool = false, topics: [EditableTopic] = [], allowedSchemes: [String]? = nil, allowedDomains: [String]? = nil, originalUrl: String? = nil) {
         self.id = id
         self.url = url
         self.token = token
         self.storeInKeychain = storeInKeychain
+        self.enabled = enabled
         self.fetchMissed = fetchMissed
         self.topics = topics
+        self.allowedSchemes = allowedSchemes
+        self.allowedDomains = allowedDomains
         self.originalUrl = originalUrl
     }
 }
@@ -128,6 +136,7 @@ class SettingsViewModel: ObservableObject {
                 url: server.url,
                 token: tokenValue,
                 storeInKeychain: hasKeychainToken,
+                enabled: server.isEnabled,
                 fetchMissed: server.fetchMissed ?? false,
                 topics: server.topics.map { topic in
                     EditableTopic(
@@ -141,6 +150,8 @@ class SettingsViewModel: ObservableObject {
                         actions: topic.actions
                     )
                 },
+                allowedSchemes: server.allowedSchemes,
+                allowedDomains: server.allowedDomains,
                 originalUrl: server.url
             )
         }
@@ -187,30 +198,7 @@ class SettingsViewModel: ObservableObject {
         }
 
         // Build AppConfig
-        let serverConfigs = servers.map { server in
-            let topicConfigs = server.topics.map { topic in
-                TopicConfig(
-                    name: topic.name,
-                    iconPath: topic.iconPath,
-                    iconSymbol: topic.iconSymbol,
-                    autoRunScript: topic.autoRunScript,
-                    silent: topic.silent,
-                    clickUrl: topic.clickUrl,
-                    actions: topic.actions,
-                    fetchMissed: topic.fetchMissed
-                )
-            }
-
-            // If storing in Keychain, don't write token to YAML
-            let yamlToken: String? = server.storeInKeychain ? nil : (server.token.isEmpty ? nil : server.token)
-
-            return ServerConfig(
-                url: server.url,
-                token: yamlToken,
-                topics: topicConfigs,
-                fetchMissed: server.fetchMissed ? true : nil
-            )
-        }
+        let serverConfigs = servers.map { $0.toServerConfig() }
 
         // check_for_updates isn't editable in Settings; carry it over so saving doesn't drop it
         let appConfig = AppConfig(
@@ -307,5 +295,37 @@ class SettingsViewModel: ObservableObject {
     func selectedServerIndex() -> Int? {
         guard let id = selectedServerID else { return nil }
         return servers.firstIndex { $0.id == id }
+    }
+}
+
+extension EditableServer {
+    /// Converts the edited server back to its config form. Defaults are written as `nil`
+    /// so they don't appear in the YAML (e.g. `enabled` is only written when `false`).
+    func toServerConfig() -> ServerConfig {
+        let topicConfigs = topics.map { topic in
+            TopicConfig(
+                name: topic.name,
+                iconPath: topic.iconPath,
+                iconSymbol: topic.iconSymbol,
+                autoRunScript: topic.autoRunScript,
+                silent: topic.silent,
+                clickUrl: topic.clickUrl,
+                actions: topic.actions,
+                fetchMissed: topic.fetchMissed
+            )
+        }
+
+        // If storing in Keychain, don't write token to YAML
+        let yamlToken: String? = storeInKeychain ? nil : (token.isEmpty ? nil : token)
+
+        return ServerConfig(
+            url: url,
+            token: yamlToken,
+            topics: topicConfigs,
+            allowedSchemes: allowedSchemes,
+            allowedDomains: allowedDomains,
+            fetchMissed: fetchMissed ? true : nil,
+            enabled: enabled ? nil : false
+        )
     }
 }

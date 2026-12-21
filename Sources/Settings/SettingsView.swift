@@ -109,6 +109,8 @@ struct SettingsView: View {
             return .orange
         case .disconnected:
             return .red
+        case .disabled:
+            return .gray
         }
     }
 
@@ -120,6 +122,8 @@ struct SettingsView: View {
             return "Connecting..."
         case .disconnected:
             return "Disconnected"
+        case .disabled:
+            return "Disabled"
         }
     }
 

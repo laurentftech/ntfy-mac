@@ -77,6 +77,19 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(server.topics.count, 2)
         XCTAssertEqual(server.topics[0].name, "topic1")
         XCTAssertEqual(server.topics[1].name, "topic2")
+        XCTAssertTrue(server.isEnabled)
+    }
+
+    func testServerConfigCanBeDisabled() throws {
+        let yaml = """
+        url: https://ntfy.sh
+        enabled: false
+        topics:
+          - name: alerts
+        """
+        let server = try YAMLDecoder().decode(ServerConfig.self, from: yaml)
+
+        XCTAssertFalse(server.isEnabled)
     }
 
     func testAppConfigDecoding() throws {
@@ -328,6 +341,28 @@ final class ConfigTests: XCTestCase {
 
         let serverNone = config.serverConfig(forTopic: "nonexistent")
         XCTAssertNil(serverNone)
+    }
+
+    func testServerConfigForTopicPrefersEnabledServer() throws {
+        let yaml = """
+        servers:
+          - url: https://disabled.example.com
+            enabled: false
+            topics:
+              - name: shared
+          - url: https://enabled.example.com
+            topics:
+              - name: shared
+          - url: https://only-disabled.example.com
+            enabled: false
+            topics:
+              - name: lonely
+        """
+        let config = try YAMLDecoder().decode(AppConfig.self, from: yaml)
+
+        XCTAssertEqual(config.serverConfig(forTopic: "shared")?.url, "https://enabled.example.com")
+        // A topic only declared on a disabled server still resolves to it
+        XCTAssertEqual(config.serverConfig(forTopic: "lonely")?.url, "https://only-disabled.example.com")
     }
 
     // MARK: - Local Server Port Tests

@@ -23,6 +23,7 @@ class StatusBarController: NSObject {
         case connecting    // Never connected yet (orange, flashing)
         case connected     // Currently connected (green)
         case disconnected  // Was connected, now lost (red)
+        case disabled      // Turned off in config (gray, never connects)
     }
 
     struct ServerConnectionStatus {
@@ -31,9 +32,12 @@ class StatusBarController: NSObject {
         var isConnected: Bool
         var hasEverConnected: Bool  // Track if we've ever successfully connected
         var hasFailedAttempt: Bool = false  // Track if at least one attempt ended in failure
+        var isEnabled: Bool = true
 
         var state: ConnectionState {
-            if isConnected {
+            if !isEnabled {
+                return .disabled
+            } else if isConnected {
                 return .connected
             } else if hasEverConnected || hasFailedAttempt {
                 return .disconnected
@@ -396,7 +400,7 @@ class StatusBarController: NSObject {
     }
 
     /// Initialize server tracking from config
-    func initializeServers(servers: [(url: String, topics: [String])]) {
+    func initializeServers(servers: [(url: String, topics: [String], enabled: Bool)]) {
         stopConnectingAnimation()
         serverStatuses.removeAll()
         for server in servers {
@@ -404,7 +408,8 @@ class StatusBarController: NSObject {
                 url: server.url,
                 topics: server.topics,
                 isConnected: false,
-                hasEverConnected: false
+                hasEverConnected: false,
+                isEnabled: server.enabled
             )
         }
         refreshServersSubmenu()
@@ -480,11 +485,13 @@ class StatusBarController: NSObject {
     }
 
     private func refreshMainStatus() {
-        let totalServers = serverStatuses.count
-        let connectedServers = serverStatuses.values.filter { $0.state == .connected }.count
-        let connectingServers = serverStatuses.values.filter { $0.state == .connecting }.count
-        let disconnectedServers = serverStatuses.values.filter { $0.state == .disconnected }.count
-        let totalTopics = serverStatuses.values.flatMap { $0.topics }.count
+        // Disabled servers are listed in the submenu but don't count toward the overall status
+        let activeStatuses = serverStatuses.values.filter { $0.isEnabled }
+        let totalServers = activeStatuses.count
+        let connectedServers = activeStatuses.filter { $0.state == .connected }.count
+        let connectingServers = activeStatuses.filter { $0.state == .connecting }.count
+        let disconnectedServers = activeStatuses.filter { $0.state == .disconnected }.count
+        let totalTopics = activeStatuses.flatMap { $0.topics }.count
 
         updateMenuBarIcon(hasDisconnected: disconnectedServers > 0)
 
@@ -495,7 +502,7 @@ class StatusBarController: NSObject {
 
         if totalServers == 0 {
             statusMenuItem?.attributedTitle = NSAttributedString(
-                string: "No servers configured",
+                string: serverStatuses.isEmpty ? "No servers configured" : "All servers disabled",
                 attributes: textAttrs
             )
         } else if connectedServers == totalServers {
@@ -584,6 +591,9 @@ class StatusBarController: NSObject {
                 statusIcon = "●"
                 // Flashing effect for connecting
                 statusColor = connectingAnimationVisible ? NSColor.systemOrange : NSColor.clear
+            case .disabled:
+                statusIcon = "○"
+                statusColor = NSColor.secondaryLabelColor
             }
 
             let statusAttrs: [NSAttributedString.Key: Any] = [
@@ -594,10 +604,13 @@ class StatusBarController: NSObject {
 
             // Server URL in normal color
             let urlAttrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.labelColor,
+                .foregroundColor: status.isEnabled ? NSColor.labelColor : NSColor.secondaryLabelColor,
                 .font: NSFont.systemFont(ofSize: 13)
             ]
             attributedTitle.append(NSAttributedString(string: status.url, attributes: urlAttrs))
+            if !status.isEnabled {
+                attributedTitle.append(NSAttributedString(string: " (disabled)", attributes: urlAttrs))
+            }
 
             serverItem.attributedTitle = attributedTitle
 
@@ -607,6 +620,7 @@ class StatusBarController: NSObject {
             case .connected: stateText = "Connected"
             case .disconnected: stateText = "Disconnected"
             case .connecting: stateText = "Connecting..."
+            case .disabled: stateText = "Disabled"
             }
             serverItem.toolTip = "\(stateText)\nTopics: \(topicsText)"
 
