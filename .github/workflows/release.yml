@@ -124,6 +124,8 @@ jobs:
             depends_on :macos
           
             def install
+              # SwiftPM passes CC to Swift Build, which runs it without the environment Homebrew's shims need
+              ENV.delete("CC")
               system "swift", "build", "-c", "release", "--disable-sandbox"
               
               app_name = "ntfy-macos"
