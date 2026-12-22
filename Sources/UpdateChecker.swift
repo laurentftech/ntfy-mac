@@ -23,19 +23,39 @@ final class UpdateChecker {
         }
     }
 
-    private var timer: Timer?
+    private(set) var timer: Timer?
     private let session: URLSession
     private let defaults: UserDefaults
+    private let currentVersion: String
+    private let showUpdateAvailable: @MainActor (_ version: String, _ releaseURL: String) -> Void
+    private let notifyUpdate: @MainActor (_ version: String) -> Void
 
-    init(session: URLSession = .shared, defaults: UserDefaults = .standard) {
+    /// - Parameters:
+    ///   - currentVersion: version of the running app
+    ///   - showUpdateAvailable: shows the update in the menu bar
+    ///   - notifyUpdate: posts the update notification (once per version)
+    init(
+        session: URLSession = .shared,
+        defaults: UserDefaults = .standard,
+        currentVersion: String = AppConstants.effectiveVersion,
+        showUpdateAvailable: @escaping @MainActor (String, String) -> Void = { version, url in
+            StatusBarController.shared.showUpdateAvailable(version: version, releaseURL: url)
+        },
+        notifyUpdate: @escaping @MainActor (String) -> Void = { version in
+            NotificationManager.shared.showUpdateNotification(version: version)
+        }
+    ) {
         self.session = session
         self.defaults = defaults
+        self.currentVersion = currentVersion
+        self.showUpdateAvailable = showUpdateAvailable
+        self.notifyUpdate = notifyUpdate
     }
 
     /// Starts periodic checks (no-op if already started or running a dev build)
     func start() {
         guard timer == nil else { return }
-        guard Self.parseVersion(AppConstants.effectiveVersion) != nil else {
+        guard Self.parseVersion(currentVersion) != nil else {
             Log.info("Update check skipped for development build")
             return
         }
@@ -65,17 +85,17 @@ final class UpdateChecker {
             return
         }
 
-        guard Self.isVersion(release.tagName, newerThan: AppConstants.effectiveVersion) else { return }
+        guard Self.isVersion(release.tagName, newerThan: currentVersion) else { return }
 
         let releaseURL = Self.safeReleaseURL(release.htmlUrl)
 
-        Log.info("Update available: \(release.tagName) (current: \(AppConstants.effectiveVersion))")
-        StatusBarController.shared.showUpdateAvailable(version: release.tagName, releaseURL: releaseURL)
+        Log.info("Update available: \(release.tagName) (current: \(currentVersion))")
+        showUpdateAvailable(release.tagName, releaseURL)
 
         // Notify once per version; the menu item stays visible regardless
         if defaults.string(forKey: Self.lastNotifiedVersionKey) != release.tagName {
             defaults.set(release.tagName, forKey: Self.lastNotifiedVersionKey)
-            NotificationManager.shared.showUpdateNotification(version: release.tagName)
+            notifyUpdate(release.tagName)
         }
     }
 
@@ -84,7 +104,7 @@ final class UpdateChecker {
         var request = URLRequest(url: Self.latestReleaseURL)
         request.timeoutInterval = 15
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("ntfy-macos/\(AppConstants.effectiveVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("ntfy-macos/\(currentVersion)", forHTTPHeaderField: "User-Agent")
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {

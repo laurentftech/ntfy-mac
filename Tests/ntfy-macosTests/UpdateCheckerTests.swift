@@ -167,3 +167,107 @@ final class UpdateCheckerFetchTests: XCTestCase {
         XCTAssertEqual(UpdateChecker.safeReleaseURL("https://evil.example.com/ntfy-macos"), UpdateChecker.releasePagePrefix + "latest")
     }
 }
+
+@MainActor
+final class UpdateCheckerCheckTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private let suiteName = "UpdateCheckerCheckTests-\(UUID().uuidString)"
+    private var shown: [(version: String, url: String)] = []
+    private var notified: [String] = []
+    private var configPath: String!
+
+    override func setUp() async throws {
+        defaults = UserDefaults(suiteName: suiteName)
+        configPath = FileManager.default.temporaryDirectory.appendingPathComponent("update-check-\(UUID().uuidString).yml").path
+        try loadConfig(checkForUpdates: true)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+        try? FileManager.default.removeItem(atPath: configPath)
+    }
+
+    private func loadConfig(checkForUpdates: Bool) throws {
+        try """
+        check_for_updates: \(checkForUpdates)
+        servers:
+          - url: https://update-check.invalid
+            topics:
+              - name: a
+        """.write(toFile: configPath, atomically: true, encoding: .utf8)
+        try ConfigManager.shared.loadConfig(from: configPath)
+    }
+
+    private func checker(currentVersion: String = "1.0.0") -> UpdateChecker {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReleaseStubURLProtocol.self]
+        return UpdateChecker(
+            session: URLSession(configuration: configuration),
+            defaults: defaults,
+            currentVersion: currentVersion,
+            showUpdateAvailable: { [unowned self] version, url in shown.append((version, url)) },
+            notifyUpdate: { [unowned self] version in notified.append(version) }
+        )
+    }
+
+    private func stubRelease(_ tag: String, url: String? = nil) {
+        let htmlUrl = url ?? UpdateChecker.releasePagePrefix + "tag/\(tag)"
+        ReleaseStubURLProtocol.stub(status: 200, body: #"{"tag_name": "\#(tag)", "html_url": "\#(htmlUrl)"}"#)
+    }
+
+    func testNewerReleaseIsShownAndNotifiedOncePerVersion() async {
+        stubRelease("v1.1.0")
+        let checker = checker()
+
+        await checker.checkNow()
+        await checker.checkNow()
+
+        XCTAssertEqual(shown.map(\.version), ["v1.1.0", "v1.1.0"], "the menu item is refreshed on every check")
+        XCTAssertEqual(shown.first?.url, UpdateChecker.releasePagePrefix + "tag/v1.1.0")
+        XCTAssertEqual(notified, ["v1.1.0"], "the notification is only posted once per version")
+
+        stubRelease("v1.2.0", url: "https://evil.example.com/release")
+        await checker.checkNow()
+        XCTAssertEqual(notified, ["v1.1.0", "v1.2.0"])
+        XCTAssertEqual(shown.last?.url, UpdateChecker.releasePagePrefix + "latest", "foreign release URLs are replaced")
+    }
+
+    func testSameOrOlderReleaseIsIgnored() async {
+        for tag in ["v1.0.0", "v0.9.9", "nightly"] {
+            stubRelease(tag)
+            await checker().checkNow()
+        }
+        XCTAssertTrue(shown.isEmpty)
+        XCTAssertTrue(notified.isEmpty)
+    }
+
+    func testFailedCheckIsIgnored() async {
+        ReleaseStubURLProtocol.stub(status: 500, body: "")
+        await checker().checkNow()
+        XCTAssertTrue(shown.isEmpty)
+    }
+
+    func testDisabledInConfigSkipsCheck() async throws {
+        try loadConfig(checkForUpdates: false)
+        stubRelease("v9.0.0")
+        await checker().checkNow()
+        XCTAssertTrue(shown.isEmpty)
+        XCTAssertNil(ReleaseStubURLProtocol.lastRequest, "no request is sent when checks are off")
+    }
+
+    func testStartSchedulesChecksOnceForReleaseBuilds() {
+        let checker = checker()
+        checker.start()
+        let timer = checker.timer
+        XCTAssertNotNil(timer)
+        checker.start()
+        XCTAssertTrue(checker.timer === timer, "start() is idempotent")
+        timer?.invalidate()
+    }
+
+    func testStartIsSkippedForDevelopmentBuilds() {
+        let checker = checker(currentVersion: "dev")
+        checker.start()
+        XCTAssertNil(checker.timer)
+    }
+}
