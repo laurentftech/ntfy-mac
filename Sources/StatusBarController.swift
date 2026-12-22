@@ -2,19 +2,19 @@ import AppKit
 
 @MainActor
 class StatusBarController: NSObject {
-    private var statusItem: NSStatusItem?
-    private var menu: NSMenu?
-    private var statusMenuItem: NSMenuItem?
-    private var serversSubmenu: NSMenu?
-    private var errorMenuItem: NSMenuItem?
-    private var updateMenuItem: NSMenuItem?
+    private(set) var statusItem: NSStatusItem?
+    private(set) var menu: NSMenu?
+    private(set) var statusMenuItem: NSMenuItem?
+    private(set) var serversSubmenu: NSMenu?
+    private(set) var errorMenuItem: NSMenuItem?
+    private(set) var updateMenuItem: NSMenuItem?
     private var availableUpdate: (version: String, releaseURL: String)?
-    private var aboutWindow: NSWindow?
+    private(set) var aboutWindow: NSWindow?
     var onReloadConfig: (() -> Void)?
 
     // Connection tracking
     private var serverStatuses: [String: ServerConnectionStatus] = [:]
-    private var connectingAnimationTimer: Timer?
+    private(set) var connectingAnimationTimer: Timer?
     private var connectingAnimationVisible: Bool = true
     private var currentMenuBarSymbol: String?
     private var currentConfigError: String?
@@ -49,7 +49,8 @@ class StatusBarController: NSObject {
 
     static let shared = StatusBarController()
 
-    private override init() {
+    /// Use `shared` in the app; tests create their own instances.
+    override init() {
         super.init()
     }
 
@@ -411,7 +412,8 @@ class StatusBarController: NSObject {
     }
 
     /// Selectable command plus Copy / Release Notes buttons that keep the alert open
-    private func makeUpgradeCommandView() -> NSView {
+    /// Internal for testing.
+    func makeUpgradeCommandView() -> NSView {
         let width: CGFloat = 260
 
         // One command per line for readability; Copy still puts the single-line form on the pasteboard
