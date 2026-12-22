@@ -82,6 +82,8 @@ class SettingsViewModel: ObservableObject {
     @Published var hasUnsavedChanges: Bool = false
     @Published var isLocked: Bool = true
     @Published var saveError: String?
+    /// Where `save()` writes the config; nil means the default config path. Set by tests.
+    var configPath: String?
     @Published var serverConnectionStates: [String: StatusBarController.ConnectionState] = [:]
 
     func refreshConnectionStates() {
@@ -240,7 +242,7 @@ class SettingsViewModel: ObservableObject {
 
         // Write YAML
         do {
-            try ConfigManager.saveConfig(appConfig)
+            try ConfigManager.saveConfig(appConfig, to: configPath)
             hasUnsavedChanges = false
 
             // Update originalUrl for all servers after successful save
