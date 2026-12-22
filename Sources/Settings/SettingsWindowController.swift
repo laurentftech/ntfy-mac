@@ -5,10 +5,11 @@ import SwiftUI
 class SettingsWindowController {
     static let shared = SettingsWindowController()
 
-    private var window: NSWindow?
-    private var viewModel: SettingsViewModel?
+    private(set) var window: NSWindow?
+    private(set) var viewModel: SettingsViewModel?
 
-    private init() {}
+    /// Use `shared` in the app; tests create their own instances.
+    init() {}
 
     func showSettings() {
         // Reuse existing window if visible
