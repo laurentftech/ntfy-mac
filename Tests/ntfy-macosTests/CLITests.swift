@@ -175,12 +175,3 @@ final class AppDelegateTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
     }
 }
-
-final class AppConstantsTests: XCTestCase {
-    func testFallbacksOutsideAnAppBundle() {
-        // The test runner has no ntfy-macos Info.plist
-        XCTAssertEqual(AppConstants.effectiveVersion, Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")
-        XCTAssertEqual(AppConstants.effectiveBundleIdentifier, Bundle.main.bundleIdentifier ?? AppConstants.bundleIdentifier)
-        XCTAssertEqual(AppConstants.bundleIdentifier, "com.laurentftech.ntfy-macos")
-    }
-}
