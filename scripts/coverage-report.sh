@@ -12,6 +12,9 @@
 # Usage: scripts/coverage-report.sh [total-minimum-percent] [per-file-minimum-percent]
 #   make coverage                              # local run
 #   COVERAGE_MIN=85 FILE_COVERAGE_MIN=75 make coverage
+#
+# With COVERAGE_BADGE_SVG=<file>, also draws the total as a badge
+# (scripts/coverage-badge.sh), which CI publishes for the README.
 set -euo pipefail
 
 MINIMUM="${1:-0}"
@@ -53,4 +56,9 @@ REPORT=$(jq -r --arg root "$PWD/" --argjson min "$MINIMUM" --argjson fileMin "$F
 ' "$CODECOV_JSON")
 
 echo "$REPORT" | sed '$d'
+
+if [ -n "${COVERAGE_BADGE_SVG:-}" ]; then
+    TOTAL=$(echo "$REPORT" | sed -n 's/^### Code coverage: \([0-9.]*\)%.*/\1/p')
+    "$(dirname "$0")/coverage-badge.sh" "$COVERAGE_BADGE_SVG" "$TOTAL" >&2
+fi
 [ "$(echo "$REPORT" | tail -n 1)" = "PASS" ]
