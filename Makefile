@@ -42,10 +42,10 @@ test:
 	@echo "Running tests..."
 	@$(SWIFT) test $(SWIFT_TEST_FLAGS)
 
-# Run tests with coverage and print a per-file report (COVERAGE_MIN=n fails below n%)
+# Run tests with coverage and print a per-file report (COVERAGE_MIN / FILE_COVERAGE_MIN set the total and per-file minimums)
 coverage:
 	@$(SWIFT) test --enable-code-coverage $(SWIFT_TEST_FLAGS)
-	@scripts/coverage-report.sh $(or $(COVERAGE_MIN),0)
+	@scripts/coverage-report.sh $(or $(COVERAGE_MIN),0) $(or $(FILE_COVERAGE_MIN),0)
 
 # Open Xcode workspace/project if present, otherwise open package with xed (if available)
 open-xcode:
