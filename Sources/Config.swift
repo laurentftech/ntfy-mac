@@ -432,9 +432,18 @@ final class ConfigManager: @unchecked Sendable {
             defer { lock.unlock() }
             self._config = decodedConfig
             self._configWarning = unknownKeysWarning
+            self._loadedConfigPath = configPath
         } catch {
             throw ConfigError.decodingError(error)
         }
+    }
+
+    /// Path of the config file last loaded successfully (the one `serve --config` points at)
+    private var _loadedConfigPath: String?
+    var loadedConfigPath: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _loadedConfigPath
     }
 
     /// Warning message for unknown keys (doesn't prevent loading)

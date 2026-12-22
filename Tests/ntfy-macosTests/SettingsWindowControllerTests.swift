@@ -39,6 +39,7 @@ final class SettingsWindowControllerTests: XCTestCase {
 
         let vm = try XCTUnwrap(controller.viewModel)
         XCTAssertEqual(vm.localServerPort, "9292")
+        XCTAssertEqual(vm.configPath, configPath, "Settings save to the file the app loaded")
         let server = try XCTUnwrap(vm.servers.first)
         XCTAssertEqual(server.url, "https://settings-window-test.invalid")
         XCTAssertEqual(server.token, "tk_test")

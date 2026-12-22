@@ -154,3 +154,18 @@ final class ConfigManagerTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: nestedPath))
     }
 }
+
+final class ConfigManagerLoadedPathTests: XCTestCase {
+    func testLoadedConfigPathTracksLastSuccessfulLoad() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("loaded-path-\(UUID().uuidString).yml").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        try "servers:\n  - url: https://loaded.invalid\n    topics:\n      - name: a\n".write(toFile: path, atomically: true, encoding: .utf8)
+
+        try ConfigManager.shared.loadConfig(from: path)
+        XCTAssertEqual(ConfigManager.shared.loadedConfigPath, path)
+
+        // A failed load keeps the previous path
+        XCTAssertThrowsError(try ConfigManager.shared.loadConfig(from: "/nonexistent/config.yml"))
+        XCTAssertEqual(ConfigManager.shared.loadedConfigPath, path)
+    }
+}
