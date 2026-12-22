@@ -424,9 +424,12 @@ protocol NotificationCenterClient: AnyObject, Sendable {
 final class SystemNotificationCenter: NotificationCenterClient, @unchecked Sendable {
     private let center: UNUserNotificationCenter
 
-    init(delegate: UNUserNotificationCenterDelegate) {
+    /// - Parameter delegate: becomes the center's delegate; leave nil to keep the current one.
+    init(delegate: UNUserNotificationCenterDelegate? = nil) {
         center = UNUserNotificationCenter.current()
-        center.delegate = delegate
+        if let delegate {
+            center.delegate = delegate
+        }
     }
 
     func add(_ request: UNNotificationRequest, completion: @escaping @Sendable (Error?) -> Void) {

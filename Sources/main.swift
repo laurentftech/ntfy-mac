@@ -113,7 +113,7 @@ final class NtfyMacOS: NtfyClientDelegate, @unchecked Sendable {
                 // Request permission automatically on first launch
                 Log.info("Requesting notification permission...")
                 Task { @MainActor in
-                    PermissionHelper.requestPermissionsWithWindow { granted in
+                    PermissionHelper.shared.requestPermissionsWithWindow { granted in
                         if granted {
                             Log.success("Permission granted!")
                             self.connectClients()
@@ -475,7 +475,7 @@ struct CLI {
 
         print("🚀 Requesting notification permissions with GUI window...")
 
-        PermissionHelper.requestPermissionsWithWindow { granted in
+        PermissionHelper.shared.requestPermissionsWithWindow { granted in
             Task { @MainActor in
                 if granted {
                     let notificationManager = NotificationManager.shared
