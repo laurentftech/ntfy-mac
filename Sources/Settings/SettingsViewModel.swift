@@ -82,6 +82,9 @@ class SettingsViewModel: ObservableObject {
     @Published var hasUnsavedChanges: Bool = false
     @Published var isLocked: Bool = true
     @Published var saveError: String?
+    /// Where `save()` writes the config: the file the app loaded, so saves reach the running
+    /// service when it was started with `serve --config`. nil means the default config path.
+    var configPath: String?
     @Published var serverConnectionStates: [String: StatusBarController.ConnectionState] = [:]
 
     func refreshConnectionStates() {
@@ -117,6 +120,7 @@ class SettingsViewModel: ObservableObject {
 
     func loadFromConfig() {
         let config = ConfigManager.shared.config
+        configPath = ConfigManager.shared.loadedConfigPath
 
         if let port = config?.localServerPort {
             localServerPort = String(port)
@@ -240,7 +244,7 @@ class SettingsViewModel: ObservableObject {
 
         // Write YAML
         do {
-            try ConfigManager.saveConfig(appConfig)
+            try ConfigManager.saveConfig(appConfig, to: configPath)
             hasUnsavedChanges = false
 
             // Update originalUrl for all servers after successful save

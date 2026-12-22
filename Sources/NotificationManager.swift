@@ -5,17 +5,32 @@ import AppKit
 final class NotificationManager: NSObject, @unchecked Sendable {
     static let shared = NotificationManager()
 
-    private lazy var center: UNUserNotificationCenter = {
+    private let centerOverride: NotificationCenterClient?
+    private lazy var center: NotificationCenterClient = {
+        if let centerOverride { return centerOverride }
         dispatchPrecondition(condition: .onQueue(.main))
-        let center = UNUserNotificationCenter.current()
-        center.delegate = self
-        return center
+        return SystemNotificationCenter(delegate: self)
     }()
 
     private let lock = NSLock()
     private var _scriptRunner: (any ScriptRunnerProtocol)?
+    private let openURL: @Sendable (URL) -> Void
+    private let urlSession: URLSession
 
-    private override init() {
+    /// - Parameters:
+    ///   - center: notification center to use; nil means the system one, created on first use
+    ///   - openURL: opens a URL that passed the server's URL policy
+    ///   - urlSession: session for ntfy `http` actions
+    init(
+        center: NotificationCenterClient? = nil,
+        openURL: @escaping @Sendable (URL) -> Void = { url in
+            DispatchQueue.main.async { NSWorkspace.shared.open(url) }
+        },
+        urlSession: URLSession = .shared
+    ) {
+        self.centerOverride = center
+        self.openURL = openURL
+        self.urlSession = urlSession
         super.init()
         // Don't call clearCategories() here - it accesses UNUserNotificationCenter
         // which requires the run loop to be active
@@ -43,8 +58,8 @@ final class NotificationManager: NSObject, @unchecked Sendable {
     /// Requests notification permissions from the user
     func requestAuthorization(completion: @escaping @Sendable (Bool, Error?) -> Void) {
         // Check current authorization status first
-        center.getNotificationSettings { settings in
-            if settings.authorizationStatus == .notDetermined {
+        center.authorizationStatus { status in
+            if status == .notDetermined {
                 // Permission not requested yet - request directly without blocking alert
                 print("📱 Requesting notification permissions...")
                 print("   A system dialog will appear - please click 'Allow'")
@@ -53,7 +68,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
                     NSApplication.shared.activate(ignoringOtherApps: true)
 
                     // Request authorization directly - this will show the system dialog
-                    self.center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+                    self.center.requestAuthorization { granted, error in
                         if granted {
                             print("✅ Notification permission granted!")
                         } else {
@@ -71,7 +86,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
                         completion(granted, error)
                     }
                 }
-            } else if settings.authorizationStatus == .authorized {
+            } else if status == .authorized {
                 print("✅ Notification permissions already granted")
                 completion(true, nil)
             } else {
@@ -90,9 +105,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
     }
 
     func getAuthorizationStatus(completion: @escaping @Sendable (UNAuthorizationStatus) -> Void) {
-        center.getNotificationSettings { settings in
-            completion(settings.authorizationStatus)
-        }
+        center.authorizationStatus(completion: completion)
     }
 
     /// Displays a notification based on an ntfy message and topic configuration
@@ -266,7 +279,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
             options: []
         )
 
-        center.getNotificationCategories { existingCategories in
+        center.notificationCategories { existingCategories in
             // Remove any existing category with the same ID before inserting
             // (Set.insert won't replace, so we must remove first)
             var categories = existingCategories.filter { $0.identifier != categoryId }
@@ -279,7 +292,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
     private func executeHttpAction(_ request: URLRequest) {
         Log.info("Executing HTTP \(request.httpMethod ?? "POST") action: \(request.url?.absoluteString ?? "")")
 
-        URLSession.shared.dataTask(with: request) { _, response, error in
+        urlSession.dataTask(with: request) { _, response, error in
             if let error = error {
                 Log.error("HTTP action failed: \(error.localizedDescription)")
             } else if let httpResponse = response as? HTTPURLResponse {
@@ -299,9 +312,7 @@ final class NotificationManager: NSObject, @unchecked Sendable {
             Log.info("Refusing to open URL with untrusted domain: \(url.host ?? "nil") (\(url.absoluteString)). Allowed domains: \(allowed)")
         case .allowed:
             Log.info("Opening URL: \(url.absoluteString)")
-            DispatchQueue.main.async {
-                NSWorkspace.shared.open(url)
-            }
+            openURL(url)
         }
     }
 
@@ -342,34 +353,39 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let userInfo = response.notification.request.content.userInfo
+        handleResponse(actionIdentifier: response.actionIdentifier, userInfo: response.notification.request.content.userInfo)
+        completionHandler()
+    }
+
+    /// Handles a click on a notification or one of its actions. Internal for testing:
+    /// `UNNotificationResponse` can't be created outside the system.
+    func handleResponse(actionIdentifier: String, userInfo: [AnyHashable: Any]) {
         let topic = userInfo["topic"] as? String ?? ""
 
         if userInfo["updateAvailable"] as? Bool == true {
-            if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            if actionIdentifier == UNNotificationDefaultActionIdentifier {
                 Task { @MainActor in
                     StatusBarController.shared.showUpdateInstructions()
                 }
             }
-        } else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+        } else if actionIdentifier == UNNotificationDefaultActionIdentifier {
             // User clicked on the notification itself - open web view
             perform(NotificationResponseAction.forDefaultAction(userInfo: userInfo), topic: topic)
-        } else if response.actionIdentifier != UNNotificationDismissActionIdentifier {
+        } else if actionIdentifier != UNNotificationDismissActionIdentifier {
             let action = NotificationResponseAction.forAction(
-                identifier: response.actionIdentifier,
+                identifier: actionIdentifier,
                 userInfo: userInfo,
                 topicConfig: ConfigManager.shared.topicConfig(for: topic)
             )
             perform(action, topic: topic)
         }
 
-
-        center.setBadgeCount(0) { _ in }
-
-        completionHandler()
+        // Clear badge when user interacts with a notification
+        center.clearBadge()
     }
 
-    private func perform(_ action: NotificationResponseAction, topic: String) {
+    /// Carries out a resolved response action. Internal for testing.
+    func perform(_ action: NotificationResponseAction, topic: String) {
         switch action {
         case .none:
             break
@@ -390,6 +406,54 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
             Log.info("Running AppleScript file from config action: \(path)")
             scriptRunner?.runAppleScriptFile(at: path)
         }
+    }
+}
+
+/// The parts of `UNUserNotificationCenter` that `NotificationManager` uses.
+/// The real center only works inside an app bundle, so tests substitute a fake.
+protocol NotificationCenterClient: AnyObject, Sendable {
+    func add(_ request: UNNotificationRequest, completion: @escaping @Sendable (Error?) -> Void)
+    func notificationCategories(completion: @escaping @Sendable (Set<UNNotificationCategory>) -> Void)
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
+    func authorizationStatus(completion: @escaping @Sendable (UNAuthorizationStatus) -> Void)
+    func requestAuthorization(completion: @escaping @Sendable (Bool, Error?) -> Void)
+    func clearBadge()
+}
+
+/// `NotificationCenterClient` backed by the system notification center.
+final class SystemNotificationCenter: NotificationCenterClient, @unchecked Sendable {
+    private let center: UNUserNotificationCenter
+
+    /// - Parameter delegate: becomes the center's delegate; leave nil to keep the current one.
+    init(delegate: UNUserNotificationCenterDelegate? = nil) {
+        center = UNUserNotificationCenter.current()
+        if let delegate {
+            center.delegate = delegate
+        }
+    }
+
+    func add(_ request: UNNotificationRequest, completion: @escaping @Sendable (Error?) -> Void) {
+        center.add(request, withCompletionHandler: completion)
+    }
+
+    func notificationCategories(completion: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) {
+        center.getNotificationCategories(completionHandler: completion)
+    }
+
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        center.setNotificationCategories(categories)
+    }
+
+    func authorizationStatus(completion: @escaping @Sendable (UNAuthorizationStatus) -> Void) {
+        center.getNotificationSettings { completion($0.authorizationStatus) }
+    }
+
+    func requestAuthorization(completion: @escaping @Sendable (Bool, Error?) -> Void) {
+        center.requestAuthorization(options: [.alert, .sound, .badge], completionHandler: completion)
+    }
+
+    func clearBadge() {
+        center.setBadgeCount(0) { _ in }
     }
 }
 
