@@ -1,6 +1,10 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
 @preconcurrency import UserNotifications
+import XCTest
+
 @testable import ntfy_macos
 
 /// Records what NotificationManager asks of the notification center.
@@ -13,11 +17,21 @@ final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendabl
     var grant = true
     var addError: Error?
 
-    var requests: [UNNotificationRequest] { lock.lock(); defer { lock.unlock() }; return _requests }
-    var categories: Set<UNNotificationCategory> { lock.lock(); defer { lock.unlock() }; return _categories }
+    var requests: [UNNotificationRequest] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _requests
+    }
+    var categories: Set<UNNotificationCategory> {
+        lock.lock()
+        defer { lock.unlock() }
+        return _categories
+    }
 
     func add(_ request: UNNotificationRequest, completion: @escaping @Sendable (Error?) -> Void) {
-        lock.lock(); _requests.append(request); lock.unlock()
+        lock.lock()
+        _requests.append(request)
+        lock.unlock()
         completion(addError)
     }
 
@@ -26,7 +40,9 @@ final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendabl
     }
 
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
-        lock.lock(); _categories = categories; lock.unlock()
+        lock.lock()
+        _categories = categories
+        lock.unlock()
     }
 
     func authorizationStatus(completion: @escaping @Sendable (UNAuthorizationStatus) -> Void) {
@@ -38,7 +54,9 @@ final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendabl
     }
 
     func clearBadge() {
-        lock.lock(); badgeClears += 1; lock.unlock()
+        lock.lock()
+        badgeClears += 1
+        lock.unlock()
     }
 }
 
@@ -46,10 +64,20 @@ final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendabl
 final class RecordingScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
     private let lock = NSLock()
     private var _calls: [String] = []
-    var calls: [String] { lock.lock(); defer { lock.unlock() }; return _calls }
-    private func record(_ call: String) { lock.lock(); _calls.append(call); lock.unlock() }
+    var calls: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _calls
+    }
+    private func record(_ call: String) {
+        lock.lock()
+        _calls.append(call)
+        lock.unlock()
+    }
 
-    func runScript(at path: String, withArgument argument: String?, extraEnv: [String: String]?) { record("script \(path) \(argument ?? "")") }
+    func runScript(at path: String, withArgument argument: String?, extraEnv: [String: String]?) {
+        record("script \(path) \(argument ?? "")")
+    }
     func validateScript(at path: String) -> Bool { true }
     func runShortcut(named shortcutName: String, withInput input: String?) { record("shortcut \(shortcutName) \(input ?? "")") }
     func runAppleScript(source: String) { record("applescript \(source)") }
@@ -60,8 +88,16 @@ final class RecordingScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
 final class OpenedURLs: @unchecked Sendable {
     private let lock = NSLock()
     private var _urls: [URL] = []
-    var urls: [URL] { lock.lock(); defer { lock.unlock() }; return _urls }
-    func append(_ url: URL) { lock.lock(); _urls.append(url); lock.unlock() }
+    var urls: [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _urls
+    }
+    func append(_ url: URL) {
+        lock.lock()
+        _urls.append(url)
+        lock.unlock()
+    }
 }
 
 final class NotificationManagerFlowTests: XCTestCase {
@@ -111,9 +147,12 @@ final class NotificationManagerFlowTests: XCTestCase {
         try ConfigManager.shared.loadConfig(from: configPath)
     }
 
-    private func message(topic: String = "alerts", priority: Int? = nil, click: String? = nil, actions: [NtfyMessage.NtfyAction]? = nil) -> NtfyMessage {
-        NtfyMessage(id: "m1", time: 1, event: "message", topic: topic, message: "body", title: "Title",
-                    priority: priority, tags: nil, click: click, actions: actions, attachment: nil, contentType: nil)
+    private func message(topic: String = "alerts", priority: Int? = nil, click: String? = nil, actions: [NtfyMessage.NtfyAction]? = nil)
+        -> NtfyMessage
+    {
+        NtfyMessage(
+            id: "m1", time: 1, event: "message", topic: topic, message: "body", title: "Title",
+            priority: priority, tags: nil, click: click, actions: actions, attachment: nil, contentType: nil)
     }
 
     // MARK: - Showing notifications
@@ -135,7 +174,8 @@ final class NotificationManagerFlowTests: XCTestCase {
     func testMessageActionsRegisterCategoryAndKeepOtherCategories() throws {
         center.setNotificationCategories([UNNotificationCategory(identifier: "existing", actions: [], intentIdentifiers: [])])
         let actions = (0..<6).map {
-            NtfyMessage.NtfyAction(action: "view", label: "A\($0)", url: "https://example.com/\($0)", method: nil, headers: nil, body: nil, clear: nil)
+            NtfyMessage.NtfyAction(
+                action: "view", label: "A\($0)", url: "https://example.com/\($0)", method: nil, headers: nil, body: nil, clear: nil)
         }
         manager.showNotification(for: message(topic: "news", actions: actions), topicConfig: ConfigManager.shared.topicConfig(for: "news"))
 
@@ -149,14 +189,18 @@ final class NotificationManagerFlowTests: XCTestCase {
 
         let iconFile = FileManager.default.temporaryDirectory.appendingPathComponent("icon-\(UUID().uuidString).png")
         let image = NSImage(size: NSSize(width: 4, height: 4))
-        image.lockFocus(); NSColor.blue.setFill(); NSRect(x: 0, y: 0, width: 4, height: 4).fill(); image.unlockFocus()
+        image.lockFocus()
+        NSColor.blue.setFill()
+        NSRect(x: 0, y: 0, width: 4, height: 4).fill()
+        image.unlockFocus()
         let png = NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!
         try png.write(to: iconFile)
         defer { try? FileManager.default.removeItem(at: iconFile) }
         manager.showNotification(for: message(), topicConfig: TopicConfig(name: "alerts", iconPath: iconFile.path))
 
         // Unknown symbol and missing file: no attachment, notification still posted
-        manager.showNotification(for: message(), topicConfig: TopicConfig(name: "alerts", iconPath: "/nonexistent.png", iconSymbol: "not.a.symbol"))
+        manager.showNotification(
+            for: message(), topicConfig: TopicConfig(name: "alerts", iconPath: "/nonexistent.png", iconSymbol: "not.a.symbol"))
 
         XCTAssertEqual(center.requests.map(\.content.attachments.count), [1, 1, 0])
     }
@@ -207,7 +251,10 @@ final class NotificationManagerFlowTests: XCTestCase {
     // MARK: - Authorization
 
     func testAuthorization() {
-        for (status, grant, expected) in [(UNAuthorizationStatus.authorized, false, true), (.denied, true, false), (.notDetermined, true, true), (.notDetermined, false, false)] {
+        for (status, grant, expected) in [
+            (UNAuthorizationStatus.authorized, false, true), (.denied, true, false), (.notDetermined, true, true),
+            (.notDetermined, false, false),
+        ] {
             center.status = status
             center.grant = grant
             let done = expectation(description: "\(status.rawValue)")
@@ -220,7 +267,10 @@ final class NotificationManagerFlowTests: XCTestCase {
 
         center.status = .provisional
         let status = expectation(description: "status")
-        manager.getAuthorizationStatus { XCTAssertEqual($0, .provisional); status.fulfill() }
+        manager.getAuthorizationStatus {
+            XCTAssertEqual($0, .provisional)
+            status.fulfill()
+        }
         wait(for: [status], timeout: 2)
     }
 
@@ -233,26 +283,33 @@ final class NotificationManagerFlowTests: XCTestCase {
     }
 
     func testClickOpensServerTopicPageAndClearsBadge() {
-        manager.handleResponse(actionIdentifier: UNNotificationDefaultActionIdentifier, userInfo: [
-            "topic": "news", "serverUrl": "https://open.invalid", "isCustomClickUrl": false
-        ])
+        manager.handleResponse(
+            actionIdentifier: UNNotificationDefaultActionIdentifier,
+            userInfo: [
+                "topic": "news", "serverUrl": "https://open.invalid", "isCustomClickUrl": false,
+            ])
         XCTAssertEqual(opened.urls, [URL(string: "https://open.invalid/news")!])
         XCTAssertEqual(center.badgeClears, 1)
     }
 
     func testURLsRefusedByServerPolicyAreNotOpened() {
         // "alerts" only allows example.com
-        manager.handleResponse(actionIdentifier: UNNotificationDefaultActionIdentifier, userInfo: [
-            "topic": "alerts", "serverUrl": "https://evil.com", "isCustomClickUrl": true
-        ])
-        manager.handleResponse(actionIdentifier: UNNotificationDefaultActionIdentifier, userInfo: [
-            "topic": "alerts", "serverUrl": "file:///etc/passwd", "isCustomClickUrl": true
-        ])
+        manager.handleResponse(
+            actionIdentifier: UNNotificationDefaultActionIdentifier,
+            userInfo: [
+                "topic": "alerts", "serverUrl": "https://evil.com", "isCustomClickUrl": true,
+            ])
+        manager.handleResponse(
+            actionIdentifier: UNNotificationDefaultActionIdentifier,
+            userInfo: [
+                "topic": "alerts", "serverUrl": "file:///etc/passwd", "isCustomClickUrl": true,
+            ])
         XCTAssertTrue(opened.urls.isEmpty)
     }
 
     func testDismissDoesNothingButClearsBadge() {
-        manager.handleResponse(actionIdentifier: UNNotificationDismissActionIdentifier, userInfo: ["topic": "alerts", "serverUrl": "https://example.com"])
+        manager.handleResponse(
+            actionIdentifier: UNNotificationDismissActionIdentifier, userInfo: ["topic": "alerts", "serverUrl": "https://example.com"])
         XCTAssertTrue(opened.urls.isEmpty)
         XCTAssertEqual(center.badgeClears, 1)
     }
@@ -279,11 +336,13 @@ final class NotificationManagerFlowTests: XCTestCase {
 
     func testRunnerActionsAreDispatched() {
         let manager = self.manager!
-        let topic = TopicConfig(name: "t", actions: [
-            NotificationAction(title: "S", type: "shortcut", name: "Lights"),
-            NotificationAction(title: "I", type: "applescript", script: "beep"),
-            NotificationAction(title: "F", type: "applescript", path: "/tmp/a.scpt")
-        ])
+        let topic = TopicConfig(
+            name: "t",
+            actions: [
+                NotificationAction(title: "S", type: "shortcut", name: "Lights"),
+                NotificationAction(title: "I", type: "applescript", script: "beep"),
+                NotificationAction(title: "F", type: "applescript", path: "/tmp/a.scpt"),
+            ])
         for title in ["S", "I", "F"] {
             let action = NotificationResponseAction.forAction(
                 identifier: NotificationPayload.configActionIdentifier(forTitle: title),
@@ -299,11 +358,13 @@ final class NotificationManagerFlowTests: XCTestCase {
     func testHttpMessageActionSendsRequest() {
         ReleaseStubURLProtocol.stub(status: 204, body: "")
         let details = #"{"method": "PUT", "url": "https://example.com/ack", "body": "ok"}"#
-        manager.handleResponse(actionIdentifier: "ntfy-action-0", userInfo: [
-            "topic": "alerts",
-            "actionTypes": ["ntfy-action-0": "http"],
-            "actionDetailsJson": ["ntfy-action-0": details]
-        ])
+        manager.handleResponse(
+            actionIdentifier: "ntfy-action-0",
+            userInfo: [
+                "topic": "alerts",
+                "actionTypes": ["ntfy-action-0": "http"],
+                "actionDetailsJson": ["ntfy-action-0": details],
+            ])
 
         let deadline = Date().addingTimeInterval(5)
         while ReleaseStubURLProtocol.lastRequest == nil, Date() < deadline {

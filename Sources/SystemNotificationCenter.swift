@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 @preconcurrency import UserNotifications
 
 /// `NotificationCenterClient` backed by the system notification center.

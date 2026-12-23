@@ -1,13 +1,25 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 @preconcurrency import UserNotifications
+import XCTest
+
 @testable import ntfy_macos
 
 /// Collects calls made from @Sendable callbacks.
 final class CallLog: @unchecked Sendable {
     private let lock = NSLock()
     private var _entries: [String] = []
-    var entries: [String] { lock.lock(); defer { lock.unlock() }; return _entries }
-    func append(_ entry: String) { lock.lock(); _entries.append(entry); lock.unlock() }
+    var entries: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _entries
+    }
+    func append(_ entry: String) {
+        lock.lock()
+        _entries.append(entry)
+        lock.unlock()
+    }
 }
 
 final class NtfyMacOSServiceTests: XCTestCase {
@@ -38,26 +50,28 @@ final class NtfyMacOSServiceTests: XCTestCase {
     }
 
     private let twoServers = """
-    servers:
-      - url: https://one.invalid
-        fetch_missed: true
-        topics:
-          - name: alerts
-            auto_run_script: /tmp/on-alert.sh
-          - name: quiet
-            fetch_missed: false
-      - url: https://two.invalid
-        topics:
-          - name: news
-      - url: https://off.invalid
-        enabled: false
-        topics:
-          - name: old
-    """
+        servers:
+          - url: https://one.invalid
+            fetch_missed: true
+            topics:
+              - name: alerts
+                auto_run_script: /tmp/on-alert.sh
+              - name: quiet
+                fetch_missed: false
+          - url: https://two.invalid
+            topics:
+              - name: news
+          - url: https://off.invalid
+            enabled: false
+            topics:
+              - name: old
+        """
 
     /// A service whose clients never reach the network and whose permission prompt is scripted.
     private func makeService(permission: Bool = true) -> NtfyMacOS {
-        let center = center!, runner = runner!, log = log!
+        let center = center!
+        let runner = runner!
+        let log = log!
         var deps = NtfyMacOS.Dependencies()
         deps.notificationManager = { NotificationManager(center: center, openURL: { _ in }) }
         deps.scriptRunner = runner
@@ -65,7 +79,8 @@ final class NtfyMacOSServiceTests: XCTestCase {
             log.append("client \(url) \(topics.joined(separator: ",")) fetch=\(fetchMissed) token=\(token ?? "-")")
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [HoldingURLProtocol.self]
-            return NtfyClient(serverURL: url, topics: topics, authToken: token, fetchMissed: fetchMissed, urlSessionConfiguration: configuration)
+            return NtfyClient(
+                serverURL: url, topics: topics, authToken: token, fetchMissed: fetchMissed, urlSessionConfiguration: configuration)
         }
         deps.requestPermission = { completion in
             log.append("permission requested")
@@ -79,7 +94,9 @@ final class NtfyMacOSServiceTests: XCTestCase {
         return service
     }
 
-    private func waitUntil(_ condition: @autoclosure () -> Bool, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line) {
+    private func waitUntil(
+        _ condition: @autoclosure () -> Bool, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line
+    ) {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))
@@ -88,8 +105,9 @@ final class NtfyMacOSServiceTests: XCTestCase {
     }
 
     private func message(topic: String) -> NtfyMessage {
-        NtfyMessage(id: "id1", time: 42, event: "message", topic: topic, message: "hello", title: "T",
-                    priority: 4, tags: ["a", "b"], click: "https://x.invalid", actions: nil, attachment: nil, contentType: nil)
+        NtfyMessage(
+            id: "id1", time: 42, event: "message", topic: topic, message: "hello", title: "T",
+            priority: 4, tags: ["a", "b"], click: "https://x.invalid", actions: nil, attachment: nil, contentType: nil)
     }
 
     // MARK: - Pure helpers
@@ -98,21 +116,26 @@ final class NtfyMacOSServiceTests: XCTestCase {
         try writeConfig(twoServers)
         try ConfigManager.shared.loadConfig(from: configPath)
         let plans = NtfyMacOS.clientPlans(for: try XCTUnwrap(ConfigManager.shared.config))
-        XCTAssertEqual(plans, [
-            .init(serverURL: "https://one.invalid", topics: ["alerts"], fetchMissed: true),
-            .init(serverURL: "https://one.invalid", topics: ["quiet"], fetchMissed: false),
-            .init(serverURL: "https://two.invalid", topics: ["news"], fetchMissed: false)
-        ])
+        XCTAssertEqual(
+            plans,
+            [
+                .init(serverURL: "https://one.invalid", topics: ["alerts"], fetchMissed: true),
+                .init(serverURL: "https://one.invalid", topics: ["quiet"], fetchMissed: false),
+                .init(serverURL: "https://two.invalid", topics: ["news"], fetchMissed: false),
+            ])
     }
 
     func testScriptEnvironmentDescribesMessage() {
-        XCTAssertEqual(NtfyMacOS.scriptEnvironment(for: message(topic: "alerts")), [
-            "NTFY_ID": "id1", "NTFY_TOPIC": "alerts", "NTFY_TIME": "42", "NTFY_EVENT": "message",
-            "NTFY_TITLE": "T", "NTFY_MESSAGE": "hello", "NTFY_PRIORITY": "4", "NTFY_TAGS": "a,b",
-            "NTFY_CLICK": "https://x.invalid"
-        ])
-        let bare = NtfyMessage(id: "i", time: 1, event: "message", topic: "t", message: nil, title: nil,
-                               priority: nil, tags: nil, click: nil, actions: nil, attachment: nil, contentType: nil)
+        XCTAssertEqual(
+            NtfyMacOS.scriptEnvironment(for: message(topic: "alerts")),
+            [
+                "NTFY_ID": "id1", "NTFY_TOPIC": "alerts", "NTFY_TIME": "42", "NTFY_EVENT": "message",
+                "NTFY_TITLE": "T", "NTFY_MESSAGE": "hello", "NTFY_PRIORITY": "4", "NTFY_TAGS": "a,b",
+                "NTFY_CLICK": "https://x.invalid",
+            ])
+        let bare = NtfyMessage(
+            id: "i", time: 1, event: "message", topic: "t", message: nil, title: nil,
+            priority: nil, tags: nil, click: nil, actions: nil, attachment: nil, contentType: nil)
         XCTAssertEqual(NtfyMacOS.scriptEnvironment(for: bare).keys.sorted(), ["NTFY_EVENT", "NTFY_ID", "NTFY_TIME", "NTFY_TOPIC"])
     }
 
@@ -226,12 +249,13 @@ final class NtfyMacOSServiceTests: XCTestCase {
         service.startService()
         waitUntil(service.clients.count == 3)
 
-        try writeConfig("""
-        servers:
-          - url: https://three.invalid
-            topics:
-              - name: solo
-        """)
+        try writeConfig(
+            """
+            servers:
+              - url: https://three.invalid
+                topics:
+                  - name: solo
+            """)
         service.reloadConfig()
         waitUntil(service.clients.count == 1)
         XCTAssertEqual(ConfigManager.shared.config?.servers.first?.url, "https://three.invalid")

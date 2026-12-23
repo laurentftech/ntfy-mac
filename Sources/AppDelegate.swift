@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
 
 // App delegate to disable state restoration (prevents crashes from corrupted saved state)

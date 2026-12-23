@@ -1,6 +1,9 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
+import AppKit
 import Foundation
 @preconcurrency import UserNotifications
-import AppKit
 
 final class NotificationManager: NSObject, @unchecked Sendable {
     static let shared = NotificationManager()
@@ -137,14 +140,18 @@ final class NotificationManager: NSObject, @unchecked Sendable {
         case .none:
             break
         case .config(let categoryId, let actions):
-            registerCategory(categoryId: categoryId, actions: actions.prefix(NotificationPayload.maxActions).map {
-                (NotificationPayload.configActionIdentifier(forTitle: $0.title), $0.title)
-            })
+            registerCategory(
+                categoryId: categoryId,
+                actions: actions.prefix(NotificationPayload.maxActions).map {
+                    (NotificationPayload.configActionIdentifier(forTitle: $0.title), $0.title)
+                })
             Log.info("Using \(actions.count) actions from config for topic \(message.topic)")
         case .message(let categoryId, let actions):
-            registerCategory(categoryId: categoryId, actions: actions.prefix(NotificationPayload.maxActions).enumerated().map {
-                (NotificationPayload.messageActionIdentifier(at: $0.offset), $0.element.label)
-            })
+            registerCategory(
+                categoryId: categoryId,
+                actions: actions.prefix(NotificationPayload.maxActions).enumerated().map {
+                    (NotificationPayload.messageActionIdentifier(at: $0.offset), $0.element.label)
+                })
             Log.info("Using \(actions.count) actions from message for topic \(message.topic)")
         }
         if let categoryId = payload.category.identifier {
@@ -202,7 +209,8 @@ final class NotificationManager: NSObject, @unchecked Sendable {
             return nil
         default:
             if let soundName = setting.systemSoundName,
-               Bundle.main.url(forResource: soundName, withExtension: "aiff") != nil {
+                Bundle.main.url(forResource: soundName, withExtension: "aiff") != nil
+            {
                 return UNNotificationSound(named: UNNotificationSoundName("\(soundName).aiff"))
             }
             // Builds run directly by SwiftPM don't contain an app bundle resource directory.
@@ -244,8 +252,9 @@ final class NotificationManager: NSObject, @unchecked Sendable {
     /// Converts an NSImage to a notification attachment. Internal for testing.
     func createAttachment(from image: NSImage) -> UNNotificationAttachment? {
         guard let tiffData = image.tiffRepresentation,
-              let bitmapImage = NSBitmapImageRep(data: tiffData),
-              let pngData = bitmapImage.representation(using: .png, properties: [:]) else {
+            let bitmapImage = NSBitmapImageRep(data: tiffData),
+            let pngData = bitmapImage.representation(using: .png, properties: [:])
+        else {
             return nil
         }
 
@@ -307,9 +316,11 @@ final class NotificationManager: NSObject, @unchecked Sendable {
 
         switch URLOpenPolicy.evaluate(url, serverConfig: serverConfig) {
         case .schemeRefused(let allowed):
-            Log.info("Refusing to open URL with untrusted scheme: \(url.scheme ?? "nil") (\(url.absoluteString)). Allowed schemes: \(allowed)")
+            Log.info(
+                "Refusing to open URL with untrusted scheme: \(url.scheme ?? "nil") (\(url.absoluteString)). Allowed schemes: \(allowed)")
         case .domainRefused(let allowed):
-            Log.info("Refusing to open URL with untrusted domain: \(url.host ?? "nil") (\(url.absoluteString)). Allowed domains: \(allowed)")
+            Log.info(
+                "Refusing to open URL with untrusted domain: \(url.host ?? "nil") (\(url.absoluteString)). Allowed domains: \(allowed)")
         case .allowed:
             Log.info("Opening URL: \(url.absoluteString)")
             openURL(url)

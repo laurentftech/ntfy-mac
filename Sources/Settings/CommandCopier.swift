@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
 
 /// Copies a command to the clipboard and remembers it for a moment, so its Copy button
@@ -12,7 +15,10 @@ final class CommandCopier: ObservableObject {
     /// - Parameters:
     ///   - resetDelay: how long a command stays marked as copied
     ///   - writeToPasteboard: puts the command on the clipboard
-    init(resetDelay: TimeInterval = 2, writeToPasteboard: @escaping @MainActor (String) -> Void = { CommandCopier.writeToGeneralPasteboard($0) }) {
+    init(
+        resetDelay: TimeInterval = 2,
+        writeToPasteboard: @escaping @MainActor (String) -> Void = { CommandCopier.writeToGeneralPasteboard($0) }
+    ) {
         self.resetDelay = resetDelay
         self.writeToPasteboard = writeToPasteboard
     }

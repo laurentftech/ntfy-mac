@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 // MARK: - Mock URLProtocol for watchdog tests
@@ -9,8 +13,16 @@ final class HoldingURLProtocol: URLProtocol {
     static let requestCountLock = NSLock()
     nonisolated(unsafe) private static var _requestCount = 0
     static var requestCount: Int {
-        get { requestCountLock.lock(); defer { requestCountLock.unlock() }; return _requestCount }
-        set { requestCountLock.lock(); defer { requestCountLock.unlock() }; _requestCount = newValue }
+        get {
+            requestCountLock.lock()
+            defer { requestCountLock.unlock() }
+            return _requestCount
+        }
+        set {
+            requestCountLock.lock()
+            defer { requestCountLock.unlock() }
+            _requestCount = newValue
+        }
     }
     nonisolated(unsafe) static var onRequest: ((Int) -> Void)?
 
@@ -58,11 +70,20 @@ final class ScriptedURLProtocol: URLProtocol {
     nonisolated(unsafe) private static var generation = 0
     nonisolated(unsafe) static var respond: ((Int) -> Response) = { _ in Response() }
 
-    static var requests: [URL] { lock.lock(); defer { lock.unlock() }; return _requests }
-    static var activeCount: Int { lock.lock(); defer { lock.unlock() }; return _activeCount }
+    static var requests: [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _requests
+    }
+    static var activeCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _activeCount
+    }
 
     static func reset() {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         _requests = []
         _activeCount = 0
         generation += 1  // Loads left over from earlier tests no longer count
@@ -293,7 +314,7 @@ final class NtfyClientTests: XCTestCase {
         waitForExpectations(timeout: 0.3)
     }
 
-/// Cancelled task errors must not trigger reconnect (avoids double-reconnect when watchdog fires).
+    /// Cancelled task errors must not trigger reconnect (avoids double-reconnect when watchdog fires).
     @MainActor func testCancelledTaskDoesNotTriggerReconnect() {
         HoldingURLProtocol.reset()
 

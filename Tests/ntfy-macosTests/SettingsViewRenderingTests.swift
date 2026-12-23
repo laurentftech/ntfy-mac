@@ -1,5 +1,9 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import SwiftUI
+import XCTest
+
 @testable import ntfy_macos
 
 /// Renders SwiftUI views in an offscreen window so their `body` runs under test.
@@ -28,13 +32,16 @@ final class SettingsViewRenderingTests: XCTestCase {
 
     private func makeViewModel(locked: Bool = true) -> SettingsViewModel {
         let vm = SettingsViewModel()
-        var keychain = EditableServer(url: "https://ntfy.sh", topics: [
-            EditableTopic(name: "alerts"),
-            EditableTopic(name: "backups", fetchMissed: true, iconSymbol: "bell")
-        ])
+        var keychain = EditableServer(
+            url: "https://ntfy.sh",
+            topics: [
+                EditableTopic(name: "alerts"),
+                EditableTopic(name: "backups", fetchMissed: true, iconSymbol: "bell"),
+            ])
         keychain.token = "tk_secret"
         keychain.storeInKeychain = true
-        var inFile = EditableServer(url: "https://self.example.com", enabled: false, fetchMissed: true, topics: [EditableTopic(name: "home")])
+        var inFile = EditableServer(
+            url: "https://self.example.com", enabled: false, fetchMissed: true, topics: [EditableTopic(name: "home")])
         inFile.token = "tk_file"
         let noToken = EditableServer(url: "https://public.example.com", topics: [EditableTopic(name: "news")])
         let empty = EditableServer(url: "", topics: [])
@@ -42,7 +49,7 @@ final class SettingsViewRenderingTests: XCTestCase {
         vm.serverConnectionStates = [
             "https://ntfy.sh": .connected,
             "https://self.example.com": .disabled,
-            "https://public.example.com": .disconnected
+            "https://public.example.com": .disconnected,
         ]
         vm.isLocked = locked
         return vm
@@ -76,7 +83,9 @@ final class SettingsViewRenderingTests: XCTestCase {
         ViewRenderer.render(SettingsView(viewModel: vm))
 
         vm.selectedNavigationItem = .notifications
-        for (routine, high) in [(NotificationSoundSetting.none, NotificationSoundSetting.none), (.hero, .sosumi), (.systemDefault, .critical)] {
+        for (routine, high) in [
+            (NotificationSoundSetting.none, NotificationSoundSetting.none), (.hero, .sosumi), (.systemDefault, .critical),
+        ] {
             vm.notificationSound = routine
             vm.notificationSoundHigh = high
             ViewRenderer.render(SettingsView(viewModel: vm))

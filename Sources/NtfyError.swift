@@ -1,54 +1,57 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 
 /// Unified error type for ntfy-mac application
-/// 
+///
 /// This enum provides consistent error handling across the entire application.
 /// It includes cases for config, keychain, server, script, notification, and local server errors.
-/// 
-/// Note: ConfigError (in Config.swift) and KeychainError (in KeychainHelper.swift) are 
+///
+/// Note: ConfigError (in Config.swift) and KeychainError (in KeychainHelper.swift) are
 /// preserved separately for backward compatibility. This NtfyError can wrap those errors
 /// when needed for unified error handling.
 enum NtfyError: Error, LocalizedError, Sendable {
     // MARK: - Config Errors
-    
+
     case configNotFound(path: String)
     case configInvalid(reason: String)
     case configValidationFailed(field: String, reason: String)
     case insecureFilePermissions(String)
     case unknownConfigKeys(String)
-    
+
     // MARK: - Keychain Errors
-    
+
     case keychainInvalidData
     case keychainItemNotFound
     case keychainUnexpectedStatus(OSStatus)
-    
+
     // MARK: - Server Errors
-    
+
     case serverConnectionFailed(url: String, underlying: Error?)
     case serverAuthenticationFailed(url: String)
     case serverTimeout(url: String)
     case serverInvalidURL(url: String)
-    
+
     // MARK: - Script Errors
-    
+
     case scriptNotFound(path: String)
     case scriptNotExecutable(path: String)
     case scriptExecutionFailed(path: String, exitCode: Int32)
     case scriptTimeout(path: String)
-    
+
     // MARK: - Notification Errors
-    
+
     case notificationPermissionDenied
     case notificationDeliveryFailed(underlying: Error?)
-    
+
     // MARK: - Local Server Errors
-    
+
     case localServerPortInUse(port: UInt16)
     case localServerFailed(port: UInt16, underlying: Error?)
-    
+
     // MARK: - Error Description
-    
+
     var errorDescription: String? {
         switch self {
         // Config errors
@@ -62,7 +65,7 @@ enum NtfyError: Error, LocalizedError, Sendable {
             return message
         case .unknownConfigKeys(let details):
             return "Unknown configuration keys:\n\(details)"
-            
+
         // Keychain errors
         case .keychainInvalidData:
             return "Invalid data provided for keychain operation"
@@ -70,7 +73,7 @@ enum NtfyError: Error, LocalizedError, Sendable {
             return "Item not found in keychain"
         case .keychainUnexpectedStatus(let status):
             return "Keychain error: \(status)"
-            
+
         // Server errors
         case .serverConnectionFailed(let url, let error):
             var message = "Failed to connect to \(url)"
@@ -84,7 +87,7 @@ enum NtfyError: Error, LocalizedError, Sendable {
             return "Connection timeout for \(url)"
         case .serverInvalidURL(let url):
             return "Invalid server URL: \(url)"
-            
+
         // Script errors
         case .scriptNotFound(let path):
             return "Script not found at: \(path)"
@@ -94,7 +97,7 @@ enum NtfyError: Error, LocalizedError, Sendable {
             return "Script '\(path)' exited with code \(code)"
         case .scriptTimeout(let path):
             return "Script timed out: \(path)"
-            
+
         // Notification errors
         case .notificationPermissionDenied:
             return "Notification permission denied"
@@ -104,7 +107,7 @@ enum NtfyError: Error, LocalizedError, Sendable {
                 message += ": \(error.localizedDescription)"
             }
             return message
-            
+
         // Local server errors
         case .localServerPortInUse(let port):
             return "Local server port \(port) is already in use"
@@ -116,7 +119,7 @@ enum NtfyError: Error, LocalizedError, Sendable {
             return message
         }
     }
-    
+
     /// Recovery suggestion to help users resolve the error
     var recoverySuggestion: String? {
         switch self {

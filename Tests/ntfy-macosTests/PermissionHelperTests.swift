@@ -1,6 +1,10 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
 @preconcurrency import UserNotifications
+import XCTest
+
 @testable import ntfy_macos
 
 /// Holds a callback's result across the @Sendable boundary.
@@ -8,8 +12,16 @@ final class ResultBox: @unchecked Sendable {
     private let lock = NSLock()
     private var _value: Bool?
     var value: Bool? {
-        get { lock.lock(); defer { lock.unlock() }; return _value }
-        set { lock.lock(); _value = newValue; lock.unlock() }
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _value
+        }
+        set {
+            lock.lock()
+            _value = newValue
+            lock.unlock()
+        }
     }
 }
 
@@ -31,7 +43,9 @@ final class PermissionHelperTests: XCTestCase {
     }
 
     /// Runs the main run loop until `condition` holds.
-    private func waitUntil(_ condition: @autoclosure () -> Bool, timeout: TimeInterval = 3, file: StaticString = #filePath, line: UInt = #line) {
+    private func waitUntil(
+        _ condition: @autoclosure () -> Bool, timeout: TimeInterval = 3, file: StaticString = #filePath, line: UInt = #line
+    ) {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))

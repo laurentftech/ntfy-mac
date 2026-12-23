@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 final class ConfigManagerTests: XCTestCase {
@@ -34,12 +38,12 @@ final class ConfigManagerTests: XCTestCase {
 
     func testLoadValidConfig() throws {
         let yaml = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: alerts
-                icon_symbol: bell.fill
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: alerts
+                    icon_symbol: bell.fill
+            """
         try yaml.write(toFile: tempConfigPath, atomically: true, encoding: .utf8)
 
         let manager = ConfigManager.shared
@@ -52,17 +56,17 @@ final class ConfigManagerTests: XCTestCase {
 
     func testLoadConfigWithMultipleServers() throws {
         let yaml = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: public
-                icon_symbol: globe
-          - url: https://private.example.com
-            token: secret123
-            topics:
-              - name: private
-                icon_symbol: lock
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: public
+                    icon_symbol: globe
+              - url: https://private.example.com
+                token: secret123
+                topics:
+                  - name: private
+                    icon_symbol: lock
+            """
         try yaml.write(toFile: tempConfigPath, atomically: true, encoding: .utf8)
 
         let manager = ConfigManager.shared
@@ -75,11 +79,11 @@ final class ConfigManagerTests: XCTestCase {
 
     func testLoadInvalidYaml() throws {
         let invalidYaml = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: [invalid
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: [invalid
+            """
         try invalidYaml.write(toFile: tempConfigPath, atomically: true, encoding: .utf8)
 
         let manager = ConfigManager.shared
@@ -90,15 +94,15 @@ final class ConfigManagerTests: XCTestCase {
 
     func testTopicConfigLookup() throws {
         let yaml = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: alerts
-                icon_symbol: bell.fill
-                silent: true
-              - name: news
-                icon_symbol: newspaper
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: alerts
+                    icon_symbol: bell.fill
+                    silent: true
+                  - name: news
+                    icon_symbol: newspaper
+            """
         try yaml.write(toFile: tempConfigPath, atomically: true, encoding: .utf8)
 
         let manager = ConfigManager.shared
@@ -159,7 +163,8 @@ final class ConfigManagerLoadedPathTests: XCTestCase {
     func testLoadedConfigPathTracksLastSuccessfulLoad() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("loaded-path-\(UUID().uuidString).yml").path
         defer { try? FileManager.default.removeItem(atPath: path) }
-        try "servers:\n  - url: https://loaded.invalid\n    topics:\n      - name: a\n".write(toFile: path, atomically: true, encoding: .utf8)
+        try "servers:\n  - url: https://loaded.invalid\n    topics:\n      - name: a\n".write(
+            toFile: path, atomically: true, encoding: .utf8)
 
         try ConfigManager.shared.loadConfig(from: path)
         XCTAssertEqual(ConfigManager.shared.loadedConfigPath, path)

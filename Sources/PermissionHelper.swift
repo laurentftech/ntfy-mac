@@ -1,5 +1,8 @@
-import Foundation
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
+import Foundation
 import UserNotifications
 
 /// Shows a window that walks the user through granting notification permission.
@@ -98,7 +101,8 @@ final class PermissionHelper: NSObject {
             DispatchQueue.main.async {
                 switch status {
                 case .notDetermined:
-                    self.label?.stringValue = "ntfy-macos needs permission to send notifications.\n\nClick the button below to request permission."
+                    self.label?.stringValue =
+                        "ntfy-macos needs permission to send notifications.\n\nClick the button below to request permission."
                     button.isEnabled = true
 
                 case .authorized:

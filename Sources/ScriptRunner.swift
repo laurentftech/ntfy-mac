@@ -1,19 +1,22 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 
 /// Protocol for script execution - enables dependency injection and mocking for tests
 protocol ScriptRunnerProtocol: Sendable {
     /// Runs a shell script asynchronously with the message body as an argument
     func runScript(at path: String, withArgument argument: String?, extraEnv: [String: String]?)
-    
+
     /// Validates that a script exists and is executable
     func validateScript(at path: String) -> Bool
-    
+
     /// Runs a macOS Shortcut asynchronously
     func runShortcut(named shortcutName: String, withInput input: String?)
-    
+
     /// Runs an AppleScript from an inline script string
     func runAppleScript(source: String)
-    
+
     /// Runs an AppleScript from a file path
     func runAppleScriptFile(at path: String)
 }
@@ -137,7 +140,8 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
         var isDirectory: ObjCBool = false
 
         guard fileManager.fileExists(atPath: scriptPath, isDirectory: &isDirectory),
-              !isDirectory.boolValue else {
+            !isDirectory.boolValue
+        else {
             print("Script not found or is a directory: \(scriptPath)")
             return false
         }
@@ -156,11 +160,15 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
     func writeShortcutInput(_ input: String) throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ntfy-macos-shortcut-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
-                                                attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700])
         let fileURL = directory.appendingPathComponent("input.txt")
-        guard FileManager.default.createFile(atPath: fileURL.path, contents: Data(input.utf8),
-                                             attributes: [.posixPermissions: 0o600]) else {
+        guard
+            FileManager.default.createFile(
+                atPath: fileURL.path, contents: Data(input.utf8),
+                attributes: [.posixPermissions: 0o600])
+        else {
             try? FileManager.default.removeItem(at: directory)
             throw CocoaError(.fileWriteUnknown)
         }
@@ -235,7 +243,9 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
                 let exitCode = process.terminationStatus
                 if exitCode == 0 {
                     let outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-                    if let output = String(data: outputData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !output.isEmpty {
+                    if let output = String(data: outputData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                        !output.isEmpty
+                    {
                         Log.info("AppleScript output: \(output)")
                     }
                     Log.success("AppleScript completed successfully")
@@ -282,7 +292,9 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
     }
 
     /// Runs a script synchronously and returns the output (useful for testing)
-    func runScriptSynchronously(at path: String, withArgument argument: String? = nil, extraEnv: [String: String]? = nil) -> (exitCode: Int32, output: String, error: String) {
+    func runScriptSynchronously(at path: String, withArgument argument: String? = nil, extraEnv: [String: String]? = nil) -> (
+        exitCode: Int32, output: String, error: String
+    ) {
         let fileManager = FileManager.default
         var isDirectory: ObjCBool = false
 
@@ -290,7 +302,8 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
             return (-1, "", "Failed to execute: Script path is empty")
         }
         guard fileManager.fileExists(atPath: scriptPath, isDirectory: &isDirectory),
-              !isDirectory.boolValue else {
+            !isDirectory.boolValue
+        else {
             return (-1, "", "Failed to execute: Script not found or is a directory")
         }
 

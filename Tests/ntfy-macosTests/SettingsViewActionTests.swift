@@ -1,5 +1,9 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import SwiftUI
+import XCTest
+
 @testable import ntfy_macos
 
 /// Keeps a SwiftUI view in an offscreen window, so its timers and updates run under test.
@@ -221,10 +225,12 @@ final class SettingsViewActionTests: XCTestCase {
     func testSoundPreviewPlaysOneSoundAtATime() throws {
         var beeps = 0
         var loaded: [String] = []
-        let previewer = SoundPreviewer(beep: { beeps += 1 }, soundNamed: { name in
-            loaded.append(name)
-            return NSSound(data: Self.silentWAV)
-        })
+        let previewer = SoundPreviewer(
+            beep: { beeps += 1 },
+            soundNamed: { name in
+                loaded.append(name)
+                return NSSound(data: Self.silentWAV)
+            })
 
         previewer.preview(.hero)
         XCTAssertEqual(loaded, ["Hero"])
@@ -270,9 +276,19 @@ final class SettingsViewActionTests: XCTestCase {
         func append(_ string: String) { data.append(contentsOf: Array(string.utf8)) }
         func append32(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
         func append16(_ value: UInt16) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-        append("RIFF"); append32(UInt32(36 + samples)); append("WAVE")
-        append("fmt "); append32(16); append16(1); append16(1); append32(8000); append32(8000); append16(1); append16(8)
-        append("data"); append32(UInt32(samples))
+        append("RIFF")
+        append32(UInt32(36 + samples))
+        append("WAVE")
+        append("fmt ")
+        append32(16)
+        append16(1)
+        append16(1)
+        append32(8000)
+        append32(8000)
+        append16(1)
+        append16(8)
+        append("data")
+        append32(UInt32(samples))
         data.append(contentsOf: [UInt8](repeating: 128, count: samples))
         return data
     }()

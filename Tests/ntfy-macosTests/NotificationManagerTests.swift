@@ -1,5 +1,9 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
+import XCTest
+
 @testable import ntfy_macos
 
 final class NotificationManagerTests: XCTestCase {
@@ -19,7 +23,9 @@ final class NotificationManagerTests: XCTestCase {
 
     // MARK: - NotificationStyle
 
-    private func style(_ priority: Int?, routine: NotificationSoundSetting = .glass, high: NotificationSoundSetting = .critical) -> NotificationStyle {
+    private func style(_ priority: Int?, routine: NotificationSoundSetting = .glass, high: NotificationSoundSetting = .critical)
+        -> NotificationStyle
+    {
         NotificationStyle.resolve(priority: priority, routineSound: routine, highSound: high)
     }
 

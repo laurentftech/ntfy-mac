@@ -1,5 +1,8 @@
-import Foundation
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Combine
+import Foundation
 
 struct EditableServer: Identifiable {
     let id: UUID
@@ -17,7 +20,11 @@ struct EditableServer: Identifiable {
     // Track original URL for Keychain cleanup on rename
     var originalUrl: String?
 
-    init(id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, enabled: Bool = true, fetchMissed: Bool = false, topics: [EditableTopic] = [], allowedSchemes: [String]? = nil, allowedDomains: [String]? = nil, originalUrl: String? = nil) {
+    init(
+        id: UUID = UUID(), url: String = "", token: String = "", storeInKeychain: Bool = false, enabled: Bool = true,
+        fetchMissed: Bool = false, topics: [EditableTopic] = [], allowedSchemes: [String]? = nil, allowedDomains: [String]? = nil,
+        originalUrl: String? = nil
+    ) {
         self.id = id
         self.url = url
         self.token = token
@@ -44,7 +51,10 @@ struct EditableTopic: Identifiable {
     var clickUrl: ClickUrlConfig?
     var actions: [NotificationAction]?
 
-    init(id: UUID = UUID(), name: String = "", fetchMissed: Bool? = nil, iconPath: String? = nil, iconSymbol: String? = nil, autoRunScript: String? = nil, silent: Bool? = nil, clickUrl: ClickUrlConfig? = nil, actions: [NotificationAction]? = nil) {
+    init(
+        id: UUID = UUID(), name: String = "", fetchMissed: Bool? = nil, iconPath: String? = nil, iconSymbol: String? = nil,
+        autoRunScript: String? = nil, silent: Bool? = nil, clickUrl: ClickUrlConfig? = nil, actions: [NotificationAction]? = nil
+    ) {
         self.id = id
         self.name = name
         self.fetchMissed = fetchMissed

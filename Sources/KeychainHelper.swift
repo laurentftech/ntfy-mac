@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 import Security
 
@@ -19,7 +22,7 @@ struct KeychainHelper {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: server
+            kSecAttrAccount as String: server,
         ]
 
         // First, try to update an existing item
@@ -51,7 +54,7 @@ struct KeychainHelper {
             kSecAttrService as String: service,
             kSecAttrAccount as String: server,
             kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecMatchLimit as String: kSecMatchLimitOne,
         ]
 
         var result: AnyObject?
@@ -65,7 +68,8 @@ struct KeychainHelper {
         }
 
         guard let tokenData = result as? Data,
-              let token = String(data: tokenData, encoding: .utf8) else {
+            let token = String(data: tokenData, encoding: .utf8)
+        else {
             throw KeychainError.invalidData
         }
 
@@ -77,7 +81,7 @@ struct KeychainHelper {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: server
+            kSecAttrAccount as String: server,
         ]
 
         let status = SecItemDelete(query as CFDictionary)
@@ -93,7 +97,7 @@ struct KeychainHelper {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecReturnAttributes as String: true,
-            kSecMatchLimit as String: kSecMatchLimitAll
+            kSecMatchLimit as String: kSecMatchLimitAll,
         ]
 
         var result: AnyObject?

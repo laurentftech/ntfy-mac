@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
+#
 # Prints coverage of Sources/ as Markdown tables, from the JSON that
 # `swift test --enable-code-coverage` writes (llvm-cov export), for three measures:
 # - lines;

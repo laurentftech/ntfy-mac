@@ -1,5 +1,8 @@
-import Foundation
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
+import Foundation
 
 /// Command-line entry: parses the arguments and runs the matching command.
 /// Commands return what the process should do next instead of exiting, so they can be tested.
@@ -159,19 +162,20 @@ struct CLI {
     }
 
     static func printAuthUsage() {
-        print("""
-        Usage: ntfy-macos auth <subcommand>
+        print(
+            """
+            Usage: ntfy-macos auth <subcommand>
 
-        Subcommands:
-            add <server-url> <token>    Store a token in Keychain
-            list                        List all servers with stored tokens
-            remove <server-url>         Remove a token from Keychain
+            Subcommands:
+                add <server-url> <token>    Store a token in Keychain
+                list                        List all servers with stored tokens
+                remove <server-url>         Remove a token from Keychain
 
-        Examples:
-            ntfy-macos auth add https://ntfy.sh tk_mytoken
-            ntfy-macos auth list
-            ntfy-macos auth remove https://ntfy.sh
-        """)
+            Examples:
+                ntfy-macos auth add https://ntfy.sh tk_mytoken
+                ntfy-macos auth list
+                ntfy-macos auth remove https://ntfy.sh
+            """)
     }
 
     func handleTestNotify(arguments: [String]) -> Outcome {
@@ -222,63 +226,65 @@ struct CLI {
 
     static func getFlag(arguments: [String], flag: String) -> String? {
         guard let index = arguments.firstIndex(of: flag),
-              index + 1 < arguments.count else {
+            index + 1 < arguments.count
+        else {
             return nil
         }
         return arguments[index + 1]
     }
 
     static func printUsage() {
-        print("""
-        ntfy-macos - Native macOS CLI Notifier & Automation Agent
+        print(
+            """
+            ntfy-macos - Native macOS CLI Notifier & Automation Agent
 
-        USAGE:
-            ntfy-macos <COMMAND> [OPTIONS]
+            USAGE:
+                ntfy-macos <COMMAND> [OPTIONS]
 
-        COMMANDS:
-            serve                    Start the notification service
-                --config <PATH>      Optional: Custom configuration file path
+            COMMANDS:
+                serve                    Start the notification service
+                    --config <PATH>      Optional: Custom configuration file path
 
-            auth <subcommand>        Manage authentication tokens in Keychain
-                add <url> <token>    Store a token for a server
-                list                 List all servers with stored tokens
-                remove <url>         Remove a token for a server
+                auth <subcommand>        Manage authentication tokens in Keychain
+                    add <url> <token>    Store a token for a server
+                    list                 List all servers with stored tokens
+                    remove <url>         Remove a token for a server
 
-            test-notify              Send a test notification
-                --topic <NAME>       Topic name to test
+                test-notify              Send a test notification
+                    --topic <NAME>       Topic name to test
 
-            init                     Create a sample configuration file
-                --path <PATH>        Optional: Custom path for config file
+                init                     Create a sample configuration file
+                    --path <PATH>        Optional: Custom path for config file
 
-            help                     Show this help message
+                help                     Show this help message
 
-        EXAMPLES:
-            # Create configuration
-            ntfy-macos init
+            EXAMPLES:
+                # Create configuration
+                ntfy-macos init
 
-            # Store authentication token in Keychain
-            ntfy-macos auth add https://ntfy.sh tk_mytoken
+                # Store authentication token in Keychain
+                ntfy-macos auth add https://ntfy.sh tk_mytoken
 
-            # List stored tokens
-            ntfy-macos auth list
+                # List stored tokens
+                ntfy-macos auth list
 
-            # Remove a token
-            ntfy-macos auth remove https://ntfy.sh
+                # Remove a token
+                ntfy-macos auth remove https://ntfy.sh
 
-            # Start the service
-            ntfy-macos serve
+                # Start the service
+                ntfy-macos serve
 
-            # Test notifications
-            ntfy-macos test-notify --topic alerts
+                # Test notifications
+                ntfy-macos test-notify --topic alerts
 
-        CONFIGURATION:
-            Default config location: ~/.config/ntfy-macos/config.yml
+            CONFIGURATION:
+                Default config location: ~/.config/ntfy-macos/config.yml
 
-            Tokens can be stored either:
-            - In the config file (token: field under each server)
-            - In the Keychain (using 'auth add' command) - more secure
+                Tokens can be stored either:
+                - In the config file (token: field under each server)
+                - In the Keychain (using 'auth add' command) - more secure
 
-        For more information, visit: https://github.com/laurentftech/ntfy-macos
-        """)
+            For more information, visit: https://github.com/laurentftech/ntfy-macos
+            """)
     }
 }

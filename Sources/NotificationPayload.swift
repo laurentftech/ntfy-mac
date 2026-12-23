@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 
 /// What a notification shows and carries, built from an ntfy message before it is handed to
@@ -43,7 +46,7 @@ struct NotificationPayload {
             "topic": message.topic,
             "serverUrl": click.url,
             "isCustomClickUrl": click.isCustom,
-            "messageId": message.id
+            "messageId": message.id,
         ]
 
         let category: Category
@@ -121,7 +124,8 @@ struct NotificationPayload {
                     details["headers"] = headers
                 }
                 if let data = try? JSONSerialization.data(withJSONObject: details),
-                   let json = String(data: data, encoding: .utf8) {
+                    let json = String(data: data, encoding: .utf8)
+                {
                     actionDetailsJson[key] = json
                 }
             }
@@ -129,7 +133,7 @@ struct NotificationPayload {
         return [
             "actionUrls": actionUrls,
             "actionTypes": actionTypes,
-            "actionDetailsJson": actionDetailsJson
+            "actionDetailsJson": actionDetailsJson,
         ]
     }
 }
@@ -147,7 +151,8 @@ enum NotificationResponseAction {
     /// Resolves a click on the notification body (not an action button).
     static func forDefaultAction(userInfo: [AnyHashable: Any]) -> NotificationResponseAction {
         guard let serverUrl = userInfo["serverUrl"] as? String, !serverUrl.isEmpty,
-              let topic = userInfo["topic"] as? String else {
+            let topic = userInfo["topic"] as? String
+        else {
             return .none
         }
         let isCustomClickUrl = userInfo["isCustomClickUrl"] as? Bool ?? false
@@ -168,25 +173,29 @@ enum NotificationResponseAction {
             let actionType = actionTypes[identifier] ?? "view"
 
             if actionType == "http",
-               let actionDetailsJson = userInfo["actionDetailsJson"] as? [String: String],
-               let jsonString = actionDetailsJson[identifier],
-               let jsonData = jsonString.data(using: .utf8),
-               let details = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
-               let urlString = details["url"] as? String,
-               let url = URL(string: urlString) {
+                let actionDetailsJson = userInfo["actionDetailsJson"] as? [String: String],
+                let jsonString = actionDetailsJson[identifier],
+                let jsonData = jsonString.data(using: .utf8),
+                let details = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
+                let urlString = details["url"] as? String,
+                let url = URL(string: urlString)
+            {
                 return .http(httpRequest(url: url, details: details))
             } else if let actionUrls = userInfo["actionUrls"] as? [String: String],
-                      let urlString = actionUrls[identifier],
-                      let url = URL(string: urlString) {
+                let urlString = actionUrls[identifier],
+                let url = URL(string: urlString)
+            {
                 return .openURL(url)
             }
             return .none
         }
 
         // Actions defined in the topic config
-        guard let action = topicConfig?.actions?.first(where: {
-            NotificationPayload.configActionIdentifier(forTitle: $0.title) == identifier
-        }) else {
+        guard
+            let action = topicConfig?.actions?.first(where: {
+                NotificationPayload.configActionIdentifier(forTitle: $0.title) == identifier
+            })
+        else {
             return .none
         }
 
@@ -233,7 +242,8 @@ enum URLOpenPolicy {
 
     /// - Parameter serverConfig: the topic's server; without one, only http(s) is allowed, on any domain.
     static func evaluate(_ url: URL, serverConfig: ServerConfig?) -> Decision {
-        let isSchemeAllowed = serverConfig?.isSchemeAllowed(url)
+        let isSchemeAllowed =
+            serverConfig?.isSchemeAllowed(url)
             ?? ["http", "https"].contains(url.scheme?.lowercased() ?? "")
         guard isSchemeAllowed else {
             return .schemeRefused(allowed: serverConfig?.effectiveAllowedSchemes ?? ["http", "https"])

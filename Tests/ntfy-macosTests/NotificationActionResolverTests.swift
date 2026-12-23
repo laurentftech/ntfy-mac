@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 class NotificationActionResolverTests: XCTestCase {
@@ -31,7 +35,7 @@ class NotificationActionResolverTests: XCTestCase {
                     headers: nil,
                     body: nil,
                     clear: nil
-                )
+                ),
             ],
             attachment: nil,
             contentType: nil

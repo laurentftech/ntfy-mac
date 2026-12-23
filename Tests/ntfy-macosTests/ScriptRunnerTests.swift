@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 final class ScriptRunnerTests: XCTestCase {
@@ -210,7 +214,7 @@ final class ScriptRunnerTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptPath.path)
 
         let env: [String: String] = [
-            "NTFY_TOPIC": "test",
+            "NTFY_TOPIC": "test"
         ]
         let result = runner.runScriptSynchronously(at: scriptPath.path, extraEnv: env)
 
@@ -260,7 +264,8 @@ final class ScriptRunnerTests: XCTestCase {
     func testRunScriptAsyncPassesArgumentAndEnvironment() throws {
         let output = tempDir.appendingPathComponent("out.txt")
         let script = tempDir.appendingPathComponent("write.sh")
-        try "#!/bin/sh\necho \"$1|$NTFY_TOPIC\" > \"$OUT.tmp\" && mv \"$OUT.tmp\" \"$OUT\"\n".write(to: script, atomically: true, encoding: .utf8)
+        try "#!/bin/sh\necho \"$1|$NTFY_TOPIC\" > \"$OUT.tmp\" && mv \"$OUT.tmp\" \"$OUT\"\n".write(
+            to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
         runner.runScript(at: script.path, withArgument: "it's here", extraEnv: ["NTFY_TOPIC": "alerts", "OUT": output.path])
@@ -342,11 +347,13 @@ final class ScriptRunnerToolTests: XCTestCase {
     /// Records its arguments, one per line, and the content of the `-i` file
     private func recordingTool() throws -> String {
         let dir = tempDir.path
-        return try tool("recording", """
-        printf '%s\\n' "$@" > '\(dir)/args'
-        if [ "$3" = "-i" ]; then cat "$4" > '\(dir)/input'; fi
-        echo done
-        """)
+        return try tool(
+            "recording",
+            """
+            printf '%s\\n' "$@" > '\(dir)/args'
+            if [ "$3" = "-i" ]; then cat "$4" > '\(dir)/input'; fi
+            echo done
+            """)
     }
 
     /// Fails with output that isn't UTF-8
