@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Keeps the actions' pinned commits up to date; Dependabot updates the
+  # SHA and its version comment together
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
