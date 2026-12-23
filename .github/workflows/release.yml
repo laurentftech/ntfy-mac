@@ -76,7 +76,18 @@ jobs:
       - name: Build and Sign app bundle
         run: |
           chmod +x build-app.sh
-          ./build-app.sh
+          UNIVERSAL=1 ./build-app.sh
+
+      - name: Check app binary is universal
+        run: |
+          ARCHS="$(lipo -archs .build/release/ntfy-macos.app/Contents/MacOS/ntfy-macos)"
+          echo "Architectures: ${ARCHS}"
+          for arch in arm64 x86_64; do
+            if ! grep -qw "$arch" <<< "$ARCHS"; then
+              echo "::error::App binary is missing ${arch}"
+              exit 1
+            fi
+          done
       
       - name: Create app archive
         run: |
@@ -101,9 +112,10 @@ jobs:
             exit 0
           fi
           
-          SOURCE_URL="https://github.com/${{ github.repository }}/archive/refs/tags/${VERSION}.tar.gz"
-          wget -q -O "source.tar.gz" "${SOURCE_URL}"
-          SHA256=$(shasum -a 256 "source.tar.gz" | awk '{print $1}')
+          # The formula installs the app archive uploaded to the release above
+          ARCHIVE=".build/release/ntfy-macos-${VERSION}.tar.gz"
+          ARCHIVE_URL="https://github.com/${{ github.repository }}/releases/download/${VERSION}/ntfy-macos-${VERSION}.tar.gz"
+          SHA256=$(shasum -a 256 "${ARCHIVE}" | awk '{print $1}')
           
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
@@ -114,46 +126,23 @@ jobs:
           class NtfyMacos < Formula
             desc "Native macOS CLI notifier and automation agent for ntfy"
             homepage "https://github.com/laurentftech/ntfy-macos"
-            url "SOURCE_URL_PLACEHOLDER"
+            url "ARCHIVE_URL_PLACEHOLDER"
             sha256 "SHA256_PLACEHOLDER"
             license "MIT"
             version "VERSION_PLACEHOLDER"
-            head "https://github.com/laurentftech/ntfy-macos.git", branch: "main"
-          
-            depends_on xcode: ["15.0", :build]
-            depends_on :macos
-          
+
+            # Prebuilt universal app from the GitHub release: building from source
+            # needs a full Xcode and breaks with Command Line Tools only
+            # (homebrew-ntfy-macos#1) and with Xcode 27.3 (homebrew-ntfy-macos#2).
+            depends_on macos: :ventura
+
             def install
-              # SwiftPM passes CC/CXX to Swift Build, which runs them without the environment Homebrew's shims need
-              ENV.delete("CC")
-              ENV.delete("CXX")
-              system "swift", "build", "-c", "release", "--disable-sandbox"
-              
-              app_name = "ntfy-macos"
-              app_bundle = "#{app_name}.app"
-              build_dir = ".build/release"
-              
-              mkdir_p "#{build_dir}/#{app_bundle}/Contents/MacOS"
-              mkdir_p "#{build_dir}/#{app_bundle}/Contents/Resources"
-              
-              cp "#{build_dir}/#{app_name}", "#{build_dir}/#{app_bundle}/Contents/MacOS/"
-              cp "Resources/Info.plist", "#{build_dir}/#{app_bundle}/Contents/"
-
-              # Source tarball carries the committed Info.plist; stamp the formula version into it
-              plist = "#{build_dir}/#{app_bundle}/Contents/Info.plist"
-              short_version = version.to_s.delete_prefix("v")
-              system "/usr/libexec/PlistBuddy", "-c", "Set :CFBundleShortVersionString #{short_version}", plist
-              system "/usr/libexec/PlistBuddy", "-c", "Set :CFBundleVersion #{short_version.delete(".")}", plist
-
-              cp "Resources/ntfy-macos.icns", "#{build_dir}/#{app_bundle}/Contents/Resources/"
-              system "./scripts/copy-notification-sounds.sh", "#{build_dir}/#{app_bundle}/Contents/Resources"
-              
-              system "codesign", "--force", "--deep", "--sign", "-", "#{build_dir}/#{app_bundle}"
-              
-              prefix.install "#{build_dir}/#{app_bundle}"
-              bin.install_symlink prefix/"#{app_bundle}/Contents/MacOS/#{app_name}"
+              # The archive holds only ntfy-macos.app, so Homebrew has already
+              # changed into the bundle: its Contents go into prefix/ntfy-macos.app.
+              (prefix/"ntfy-macos.app").install Dir["*"]
+              bin.install_symlink prefix/"ntfy-macos.app/Contents/MacOS/ntfy-macos"
             end
-          
+
             service do
               run [opt_prefix/"ntfy-macos.app/Contents/MacOS/ntfy-macos", "serve"]
               keep_alive crashed: true
@@ -174,7 +163,7 @@ jobs:
           end
           FORMULA
           
-          sed -i '' "s|SOURCE_URL_PLACEHOLDER|${SOURCE_URL}|g" Formula/ntfy-macos.rb
+          sed -i '' "s|ARCHIVE_URL_PLACEHOLDER|${ARCHIVE_URL}|g" Formula/ntfy-macos.rb
           sed -i '' "s|SHA256_PLACEHOLDER|${SHA256}|g" Formula/ntfy-macos.rb
           sed -i '' "s|VERSION_PLACEHOLDER|${VERSION}|g" Formula/ntfy-macos.rb
 
