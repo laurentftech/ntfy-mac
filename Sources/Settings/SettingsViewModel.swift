@@ -87,6 +87,30 @@ class SettingsViewModel: ObservableObject {
     var configPath: String?
     @Published var serverConnectionStates: [String: StatusBarController.ConnectionState] = [:]
 
+    /// Whether the token sheet of the selected server is shown
+    @Published var isTokenSheetShown = false
+
+    private var refreshTimer: Timer?
+
+    /// Refreshes the connection states every `interval` seconds while the window is open
+    func startRefreshingConnectionStates(every interval: TimeInterval = 3) {
+        stopRefreshingConnectionStates()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshConnectionStates()
+            }
+        }
+    }
+
+    func stopRefreshingConnectionStates() {
+        refreshTimer?.invalidate()
+        refreshTimer = nil
+    }
+
+    func showTokenSheet() {
+        isTokenSheetShown = true
+    }
+
     func refreshConnectionStates() {
         let statuses = StatusBarController.shared.getServerStatuses()
         var states: [String: StatusBarController.ConnectionState] = [:]
@@ -244,7 +268,7 @@ class SettingsViewModel: ObservableObject {
 
         // Write YAML
         do {
-            try ConfigManager.saveConfig(appConfig, to: configPath)
+            try ConfigManager.saveConfig(appConfig, to: configPath ?? ConfigManager.defaultConfigPath)
             hasUnsavedChanges = false
 
             // Update originalUrl for all servers after successful save
@@ -273,6 +297,35 @@ class SettingsViewModel: ObservableObject {
         )
         servers.append(server)
         selectedServerID = server.id
+    }
+
+    /// A curl command that posts a test notification to the local server
+    var localServerCurlCommand: String {
+        "curl -X POST http://127.0.0.1:\(localServerPort)/notify -H \"Content-Type: application/json\" -d '{\"title\": \"Hello\", \"message\": \"Hello from ntfy-macos!\"}'"
+    }
+
+    func toggleLock() {
+        isLocked.toggle()
+    }
+
+    /// Unlocks editing and adds an empty server, from the empty Settings window
+    func unlockAndAddServer() {
+        isLocked = false
+        addServer()
+    }
+
+    func removeSelectedServer() {
+        if let selectedServer {
+            removeServer(selectedServer)
+        }
+    }
+
+    /// Removes the servers at these sidebar positions, unless editing is locked
+    func removeServers(at offsets: IndexSet) {
+        guard !isLocked else { return }
+        for server in offsets.map({ servers[$0] }) {
+            removeServer(server)
+        }
     }
 
     func removeServer(_ server: EditableServer) {

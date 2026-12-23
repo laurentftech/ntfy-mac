@@ -24,6 +24,8 @@ final class UpdateChecker {
     }
 
     private(set) var timer: Timer?
+    /// Fires once, `initialDelay` after `start()`
+    private(set) var initialTimer: Timer?
     private let session: URLSession
     private let defaults: UserDefaults
     private let currentVersion: String
@@ -61,7 +63,7 @@ final class UpdateChecker {
         }
 
         // Delay the first check so it doesn't compete with server connections at launch
-        Timer.scheduledTimer(withTimeInterval: Self.initialDelay, repeats: false) { [weak self] _ in
+        initialTimer = Timer.scheduledTimer(withTimeInterval: Self.initialDelay, repeats: false) { [weak self] _ in
             Task { @MainActor in
                 await self?.checkNow()
             }

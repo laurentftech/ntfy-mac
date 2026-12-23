@@ -17,7 +17,6 @@ struct LockedTextFieldModifier: ViewModifier {
 struct ServerDetailView: View {
     @Binding var server: EditableServer
     @ObservedObject var viewModel: SettingsViewModel
-    @State private var showTokenSheet = false
 
     private var isLocked: Bool { viewModel.isLocked }
 
@@ -49,9 +48,7 @@ struct ServerDetailView: View {
 
                     Spacer()
 
-                    Button("Manage...") {
-                        showTokenSheet = true
-                    }
+                    Button("Manage...", action: viewModel.showTokenSheet)
                     .disabled(isLocked)
                 }
 
@@ -86,7 +83,7 @@ struct ServerDetailView: View {
             }
         }
         .formStyle(.grouped)
-        .sheet(isPresented: $showTokenSheet) {
+        .sheet(isPresented: $viewModel.isTokenSheetShown) {
             TokenSheetView(server: $server)
         }
     }
@@ -99,7 +96,12 @@ struct TokenSheetView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var tokenText: String = ""
-    @State private var storageChoice: TokenStorage = .keychain
+    @State private var storageChoice: TokenStorage
+
+    init(server: Binding<EditableServer>) {
+        _server = server
+        _storageChoice = State(initialValue: server.wrappedValue.storeInKeychain ? .keychain : .configFile)
+    }
 
     enum TokenStorage: String, CaseIterable {
         case keychain = "Keychain (recommended)"
@@ -117,16 +119,13 @@ struct TokenSheetView: View {
                                 systemImage: server.storeInKeychain ? "key.fill" : "doc.text"
                             )
                             Spacer()
-                            Button {
-                                server.token = ""
-                                server.storeInKeychain = false
-                                dismiss()
-                            } label: {
+                            Button(action: removeToken) {
                                 Image(systemName: "trash")
                                     .foregroundStyle(.red)
                             }
                             .buttonStyle(.borderless)
                             .help("Remove token")
+                            .accessibilityLabel("Remove token")
                         }
                     }
                 } header: {
@@ -150,16 +149,10 @@ struct TokenSheetView: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Cancel") {
-                    dismiss()
-                }
+                Button("Cancel", action: cancel)
                 .keyboardShortcut(.escape, modifiers: [])
 
-                Button("Save Token") {
-                    server.token = tokenText
-                    server.storeInKeychain = (storageChoice == .keychain)
-                    dismiss()
-                }
+                Button("Save Token", action: saveToken)
                 .disabled(tokenText.trimmingCharacters(in: .whitespaces).isEmpty)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
@@ -167,8 +160,23 @@ struct TokenSheetView: View {
             .padding(12)
         }
         .frame(width: 420, height: 280)
-        .onAppear {
-            storageChoice = server.storeInKeychain ? .keychain : .configFile
-        }
+    }
+
+    // Internal for testing
+
+    func removeToken() {
+        server.token = ""
+        server.storeInKeychain = false
+        dismiss()
+    }
+
+    func cancel() {
+        dismiss()
+    }
+
+    func saveToken() {
+        server.token = tokenText
+        server.storeInKeychain = (storageChoice == .keychain)
+        dismiss()
     }
 }

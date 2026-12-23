@@ -17,7 +17,7 @@ help:
 	@echo "  make build         # build via Swift Package Manager"
 	@echo "  make run           # run the executable (swift run)"
 	@echo "  make test          # run the test suite (swift test)"
-	@echo "  make coverage      # run the tests and print line coverage per file"
+	@echo "  make coverage      # run the tests and print line, branch and function coverage per file"
 	@echo "  make clean         # swift package clean"
 	@echo "  make open-xcode    # open Xcode workspace/project if present, else open package with xed"
 	@echo "  make open-vscode   # open repository in VS Code (uses 'code' if available)"
@@ -42,10 +42,11 @@ test:
 	@echo "Running tests..."
 	@$(SWIFT) test $(SWIFT_TEST_FLAGS)
 
-# Run tests with coverage and print a per-file report (COVERAGE_MIN / FILE_COVERAGE_MIN set the total and per-file minimums)
+# Run tests with coverage and print a per-file report. COVERAGE_MIN, BRANCH_COVERAGE_MIN and
+# FUNCTION_COVERAGE_MIN set the total minimums; FILE_COVERAGE_MIN the per-file minimum for each measure
 coverage:
 	@$(SWIFT) test --enable-code-coverage $(SWIFT_TEST_FLAGS)
-	@scripts/coverage-report.sh $(or $(COVERAGE_MIN),0) $(or $(FILE_COVERAGE_MIN),0)
+	@scripts/coverage-report.sh $(or $(COVERAGE_MIN),0) $(or $(FILE_COVERAGE_MIN),0) $(or $(BRANCH_COVERAGE_MIN),0) $(or $(FUNCTION_COVERAGE_MIN),0)
 
 # Open Xcode workspace/project if present, otherwise open package with xed (if available)
 open-xcode:

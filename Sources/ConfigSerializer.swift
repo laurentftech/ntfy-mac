@@ -2,10 +2,9 @@ import Foundation
 import Yams
 
 extension ConfigManager {
-    /// Serializes an AppConfig to YAML and writes it to the config file
-    static func saveConfig(_ config: AppConfig, to path: String? = nil) throws {
-        let configPath = path ?? defaultConfigPath
-        let url = URL(fileURLWithPath: configPath)
+    /// Serializes an AppConfig to YAML and writes it to the config file at `path`
+    static func saveConfig(_ config: AppConfig, to path: String) throws {
+        let url = URL(fileURLWithPath: path)
 
         // Ensure the directory exists
         let directory = url.deletingLastPathComponent()

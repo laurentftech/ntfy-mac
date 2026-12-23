@@ -14,6 +14,7 @@ struct TopicRowView: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Remove topic")
+                .accessibilityLabel("Remove topic")
             }
 
             Image(systemName: "number")
@@ -25,14 +26,20 @@ struct TopicRowView: View {
 
             Spacer()
 
-            Toggle("Fetch", isOn: Binding(
-                get: { topic.fetchMissed ?? false },
-                set: { topic.fetchMissed = $0 ? true : nil }
-            ))
+            Toggle("Fetch", isOn: fetchMissed)
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
             .disabled(isLocked)
         }
+    }
+
+    /// On when the topic fetches missed messages; off leaves the key unset rather than false,
+    /// so the saved config only says what differs from the default. Internal for testing.
+    var fetchMissed: Binding<Bool> {
+        Binding(
+            get: { topic.fetchMissed ?? false },
+            set: { topic.fetchMissed = $0 ? true : nil }
+        )
     }
 }

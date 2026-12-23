@@ -14,9 +14,7 @@ struct KeychainHelper {
     /// Stores an authentication token in the Keychain for a given server URL.
     /// This function performs an "upsert": it updates the token if it exists, or adds it if it doesn't.
     static func saveToken(_ token: String, forServer server: String) throws {
-        guard let tokenData = token.data(using: .utf8) else {
-            throw KeychainError.invalidData
-        }
+        let tokenData = Data(token.utf8)
 
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

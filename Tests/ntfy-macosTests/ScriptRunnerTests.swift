@@ -308,3 +308,112 @@ final class ScriptRunnerTests: XCTestCase {
         waitForFile(marker)
     }
 }
+
+/// Runs the Shortcut and AppleScript paths inline, with stand-in `shortcuts` and
+/// `osascript` commands that record how they were called.
+final class ScriptRunnerToolTests: XCTestCase {
+    private var tempDir: URL!
+
+    override func setUpWithError() throws {
+        tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("script-tools-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: tempDir)
+    }
+
+    /// An executable shell script in the test directory
+    private func tool(_ name: String, _ body: String) throws -> String {
+        let url = tempDir.appendingPathComponent(name)
+        try "#!/bin/sh\n\(body)\n".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return url.path
+    }
+
+    private func runner(shortcuts: String = "/nonexistent/shortcuts", osascript: String = "/nonexistent/osascript") -> ScriptRunner {
+        ScriptRunner(shortcutsPath: shortcuts, osascriptPath: osascript, runInBackground: { $0() })
+    }
+
+    private func recorded(_ name: String) throws -> String {
+        try String(contentsOf: tempDir.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    /// Records its arguments, one per line, and the content of the `-i` file
+    private func recordingTool() throws -> String {
+        let dir = tempDir.path
+        return try tool("recording", """
+        printf '%s\\n' "$@" > '\(dir)/args'
+        if [ "$3" = "-i" ]; then cat "$4" > '\(dir)/input'; fi
+        echo done
+        """)
+    }
+
+    /// Fails with output that isn't UTF-8
+    private func failingTool() throws -> String {
+        try tool("failing", "printf '\\377' >&2\nexit 3")
+    }
+
+    func testShortcutGetsItsInputAsAPrivateFileThatIsRemovedAfterwards() throws {
+        runner(shortcuts: try recordingTool()).runShortcut(named: "Lights", withInput: "it's on")
+
+        let args = try recorded("args").split(separator: "\n").map(String.init)
+        XCTAssertEqual(Array(args.prefix(3)), ["run", "Lights", "-i"])
+        XCTAssertEqual(try recorded("input"), "it's on")
+        let inputPath = try XCTUnwrap(args.last)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: inputPath), "the input file is removed once the shortcut ends")
+    }
+
+    func testShortcutWithoutInput() throws {
+        runner(shortcuts: try recordingTool()).runShortcut(named: "Lights", withInput: nil)
+        XCTAssertEqual(try recorded("args"), "run\nLights\n")
+    }
+
+    func testShortcutFailuresAreLoggedNotThrown() throws {
+        runner(shortcuts: try failingTool()).runShortcut(named: "Broken", withInput: nil)
+        runner().runShortcut(named: "Missing tool", withInput: "x")
+    }
+
+    func testAppleScriptIsPassedToOsascript() throws {
+        let runner = runner(osascript: try recordingTool())
+
+        runner.runAppleScript(source: "beep")
+        XCTAssertEqual(try recorded("args"), "-e\nbeep\n")
+
+        runner.runAppleScriptFile(at: "/tmp/a.scpt")
+        XCTAssertEqual(try recorded("args"), "/tmp/a.scpt\n")
+    }
+
+    func testAppleScriptFailuresAreLoggedNotThrown() throws {
+        let failing = runner(osascript: try failingTool())
+        failing.runAppleScript(source: "error")
+        failing.runAppleScriptFile(at: "/tmp/missing.scpt")
+
+        let missing = runner()
+        missing.runAppleScript(source: "beep")
+        missing.runAppleScriptFile(at: "/tmp/a.scpt")
+    }
+
+    func testEmptyScriptPathIsRejected() {
+        let runner = runner()
+        XCTAssertFalse(runner.validateScript(at: ""))
+        let result = runner.runScriptSynchronously(at: "")
+        XCTAssertEqual(result.exitCode, -1)
+        XCTAssertTrue(result.error.contains("empty"))
+    }
+
+    func testOutputThatIsNotUTF8ReadsAsEmpty() throws {
+        let script = try tool("binary.sh", "printf '\\377'\nprintf '\\377' >&2")
+        let result = runner().runScriptSynchronously(at: script)
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(result.output, "")
+        XCTAssertEqual(result.error, "")
+    }
+
+    func testRunScriptInlinePassesArgumentAndEnvironment() throws {
+        let dir = tempDir.path
+        let script = try tool("env.sh", "printf '%s|%s' \"$1\" \"$NTFY_TOPIC\" > '\(dir)/out'\necho ok\necho warn >&2\nexit 2")
+        runner().runScript(at: script, withArgument: "it's", extraEnv: ["NTFY_TOPIC": "alerts"])
+        XCTAssertEqual(try recorded("out"), "it's|alerts")
+    }
+}

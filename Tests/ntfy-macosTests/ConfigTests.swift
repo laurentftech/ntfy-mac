@@ -429,3 +429,37 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(config.effectiveNotificationSoundHigh, .critical)
     }
 }
+
+final class ConfigValueTests: XCTestCase {
+    func testClickUrlConfigEncodesBackToItsYAMLForm() throws {
+        let data = try JSONEncoder().encode([ClickUrlConfig.enabled, .disabled, .custom("page")])
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), #"[true,false,"page"]"#)
+    }
+
+    func testClickUrlConfigOfAnyOtherTypeMeansEnabled() throws {
+        let value = try JSONDecoder().decode(ClickUrlConfig.self, from: Data("[1]".utf8))
+        guard case .enabled = value else {
+            return XCTFail("expected .enabled, got \(value)")
+        }
+    }
+
+    func testTopicFetchMissedDefaultsToOff() {
+        XCTAssertFalse(TopicConfig(name: "a").shouldFetchMissed)
+        XCTAssertFalse(TopicConfig(name: "a", fetchMissed: false).shouldFetchMissed)
+        XCTAssertTrue(TopicConfig(name: "a", fetchMissed: true).shouldFetchMissed)
+    }
+
+    func testSoundSettingNames() {
+        for setting in NotificationSoundSetting.allCases {
+            XCTAssertEqual(setting.id, setting.rawValue)
+            XCTAssertFalse(setting.displayName.isEmpty)
+            if let soundName = setting.systemSoundName {
+                XCTAssertEqual(soundName, setting.displayName, "a system sound is shown under its own name")
+            }
+        }
+        XCTAssertEqual(NotificationSoundSetting.systemDefault.displayName, "System Default")
+        for setting in [NotificationSoundSetting.systemDefault, .critical, .none] {
+            XCTAssertNil(setting.systemSoundName, "\(setting) is not a named system sound")
+        }
+    }
+}
