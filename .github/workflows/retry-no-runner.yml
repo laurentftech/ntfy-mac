@@ -15,13 +15,15 @@ on:
     types: [completed]
 
 permissions:
-  actions: write # re-run the workflow run
-  checks: read # read the job's annotations
+  contents: read
 
 jobs:
   retry:
     if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
     runs-on: ubuntu-latest
+    permissions:
+      actions: write # re-run the workflow run
+      checks: read # read the job's annotations
     steps:
       - name: Re-run if no runner picked up the failed jobs
         env:

@@ -5,7 +5,8 @@ import AppKit
 @MainActor
 final class CommandCopier: ObservableObject {
     @Published private(set) var copiedCommand: String?
-    private let resetDelay: TimeInterval
+    /// How long a command stays marked as copied; each copy uses the value it finds
+    var resetDelay: TimeInterval
     private let writeToPasteboard: @MainActor (String) -> Void
 
     /// - Parameters:

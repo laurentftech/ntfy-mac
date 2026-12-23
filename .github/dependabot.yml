@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # Keeps the actions' pinned commits up to date; Dependabot updates the
+  # SHA and its version comment together
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Swift packages (Yams), from Package.swift and the committed Package.resolved
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
