@@ -21,11 +21,14 @@ jobs:
       - name: Show Swift version
         run: swift --version
 
+      # Warnings fail the build. SwiftPM drops -warnings-as-errors for remote
+      # packages (it builds them with -suppress-warnings), so only this
+      # package's own code is held to it.
       - name: Build
-        run: swift build -c release
+        run: swift build -c release -Xswiftc -warnings-as-errors
 
       - name: Run tests
-        run: swift test --enable-code-coverage
+        run: swift test --enable-code-coverage -Xswiftc -warnings-as-errors
 
       - name: Coverage report
         # Fails the job if, over Sources/, line coverage drops below 85% or branch or function
