@@ -9,3 +9,9 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # Swift packages (Yams), from Package.swift and the committed Package.resolved
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
