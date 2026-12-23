@@ -85,6 +85,41 @@ REPORT=$(jq -r --arg root "$PWD/" \
 
 echo "$REPORT" | sed '$d' | sed '$d'
 
+# For each file below the per-file minimum: the functions no test calls and the
+# lines of the regions no test reaches (a function no test calls counts as one
+# region here, not as each region inside it), to show what to test
+DETAILS=$(jq -r --arg root "$PWD/" --argjson fileMin "$FILE_MINIMUM" '
+  def percent: if .count > 0 then .covered * 100 / .count else 100 end;
+  def below: (.lines | percent) < $fileMin or (.regions | percent) < $fileMin or (.functions | percent) < $fileMin;
+  def span: if .[0] == .[2] then "\(.[0])" else "\(.[0])-\(.[2])" end;
+  [ .data[0].files[]
+    | select(.filename | contains("/Sources/"))
+    | select(.filename | contains("/.build/") | not)
+    | select(.filename | (endswith("/Sources/main.swift") or endswith("/Sources/AppConstants.swift")) | not)
+    | select(.summary | below) | .filename ] as $low
+  | .data[0].functions as $functions
+  | $low[] as $file
+  | [ $functions[] | select(.filenames[0] == $file) ] as $fns
+  | ($file | ltrimstr($root)) as $name
+  | "<details><summary><code>\($name)</code>: what no test reaches</summary>",
+    "",
+    ( [ $fns[] | select(.count == 0) ] | unique_by(.regions[0][0]) | sort_by(.regions[0][0])
+      | if length > 0 then "Functions never called:", (.[] | "- line \(.regions[0][0]): `\(.name)`"), "" else empty end ),
+    ( [ $fns[] | select(.count > 0) | .regions[] | select(.[4] == 0 and .[5] == 0 and .[7] == 0) | span ]
+      | unique | sort_by(split("-")[0] | tonumber)
+      | if length > 0 then "Regions never reached, by line: \(join(", "))", "" else empty end ),
+    "</details>",
+    ""
+' "$CODECOV_JSON")
+if [ -n "$DETAILS" ]; then
+    # Swift symbol names are mangled in the export: demangle them when the toolchain can
+    if swift demangle --help >/dev/null 2>&1; then
+        echo "$DETAILS" | swift demangle --simplified
+    else
+        echo "$DETAILS"
+    fi
+fi
+
 if [ -n "${COVERAGE_BADGE_SVG:-}" ]; then
     TOTAL=$(echo "$REPORT" | tail -n 2 | sed -n 's/^LINES //p')
     "$(dirname "$0")/coverage-badge.sh" "$COVERAGE_BADGE_SVG" "$TOTAL" >&2
