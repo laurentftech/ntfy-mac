@@ -24,9 +24,10 @@ final class PermissionHelperTests: XCTestCase {
         opened = []
     }
 
-    private func helper() -> PermissionHelper {
+    /// - Parameter resultDelay: how long the result stays shown; long enough to read it when a test checks the label
+    private func helper(resultDelay: TimeInterval = 0.05) -> PermissionHelper {
         let center = center!
-        return PermissionHelper(center: { center }, openURL: { [unowned self] in opened.append($0) }, resultDelay: 0.05)
+        return PermissionHelper(center: { center }, openURL: { [unowned self] in opened.append($0) }, resultDelay: resultDelay)
     }
 
     /// Runs the main run loop until `condition` holds.
@@ -67,7 +68,9 @@ final class PermissionHelperTests: XCTestCase {
     func testNotDeterminedThenRefused() {
         center.status = .notDetermined
         center.grant = false
-        let helper = helper()
+        // A busy runner can run past a 0.05 s result window between two checks, closing the window
+        // before the label is read
+        let helper = helper(resultDelay: 1)
         let result = ResultBox()
         helper.requestPermissionsWithWindow { result.value = $0 }
         waitUntil(helper.button?.isEnabled == true)
