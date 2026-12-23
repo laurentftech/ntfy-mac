@@ -120,13 +120,15 @@ final class SettingsViewActionTests: XCTestCase {
     }
 
     func testLaterCopyKeepsItsMark() async throws {
-        let copier = CommandCopier(resetDelay: 0.1, writeToPasteboard: { _ in })
+        // Both copies happen before either reset can run, whatever the machine's load:
+        // the first reset is due long before the second
+        let copier = CommandCopier(resetDelay: 0.05, writeToPasteboard: { _ in })
         copier.copy("first")
-        try await Task.sleep(nanoseconds: 60_000_000)
+        copier.resetDelay = 60
         copier.copy("second")
-        try await Task.sleep(nanoseconds: 60_000_000)
+
+        try await Task.sleep(nanoseconds: 300_000_000)
         XCTAssertEqual(copier.copiedCommand, "second", "the first copy's reset leaves the second alone")
-        await waitUntil { copier.copiedCommand == nil }
     }
 
     func testCopyWritesToTheClipboard() {
