@@ -107,7 +107,9 @@ class SettingsViewModel: ObservableObject {
         stopRefreshingConnectionStates()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.refreshConnectionStates()
+                // A tick queued before the timer was stopped must not refresh afterwards
+                guard let self, self.refreshTimer != nil else { return }
+                self.refreshConnectionStates()
             }
         }
     }

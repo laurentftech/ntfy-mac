@@ -220,6 +220,21 @@ final class SettingsViewActionTests: XCTestCase {
         XCTAssertEqual(vm.serverConnectionStates["stale"], .connected, "no refresh once stopped")
     }
 
+    func testRefreshAlreadyQueuedDoesNotRunOnceStopped() async {
+        let vm = viewModel(locked: true)
+        vm.startRefreshingConnectionStates(every: 0.01)
+        // The timer fires while this test holds the main actor, so its refreshes stay queued
+        spinRunLoop(for: 0.1)
+        vm.stopRefreshingConnectionStates()
+        vm.serverConnectionStates = ["stale": .connected]
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(vm.serverConnectionStates["stale"], .connected)
+    }
+
+    private func spinRunLoop(for duration: TimeInterval) {
+        RunLoop.main.run(until: Date().addingTimeInterval(duration))
+    }
+
     // MARK: - Sound preview
 
     func testSoundPreviewPlaysOneSoundAtATime() throws {
