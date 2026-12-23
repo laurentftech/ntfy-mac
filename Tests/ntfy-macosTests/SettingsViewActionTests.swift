@@ -243,6 +243,13 @@ final class SettingsViewActionTests: XCTestCase {
         XCTAssertNil(previewer.current)
     }
 
+    func testSoundPreviewDefaultsToTheSystemSounds() {
+        // .none plays nothing, so the test stays silent while the default sound loaders are set up
+        let previewer = SoundPreviewer()
+        previewer.preview(.none)
+        XCTAssertNil(previewer.current)
+    }
+
     func testSoundPreviewSkipsSoundsThatDoNotLoad() {
         let previewer = SoundPreviewer(beep: {}, soundNamed: { _ in nil })
         previewer.preview(.glass)
