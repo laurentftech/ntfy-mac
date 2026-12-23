@@ -2,6 +2,7 @@
 
 [![Build & Test](https://github.com/laurentftech/ntfy-macos/actions/workflows/build.yml/badge.svg)](https://github.com/laurentftech/ntfy-macos/actions/workflows/build.yml)
 [![Coverage](https://raw.githubusercontent.com/laurentftech/ntfy-macos/gh-pages/badges/coverage.svg)](https://github.com/laurentftech/ntfy-macos/actions/workflows/build.yml)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18625/badge)](https://www.bestpractices.dev/projects/18625)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/laurentftech/ntfy-macos/badge)](https://scorecard.dev/viewer/?uri=github.com/laurentftech/ntfy-macos)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-yellow?style=flat&logo=buy-me-a-coffee)](https://buymeacoffee.com/laurentftech)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
