@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
 set -e
 
 echo "Building ntfy-macos app bundle..."
@@ -32,6 +34,11 @@ cp "Resources/ntfy-macos.icns" "$BUILD_DIR/$APP_BUNDLE/Contents/Resources/"
 
 # UserNotifications only loads custom sounds from the app bundle or its container.
 ./scripts/copy-notification-sounds.sh "$BUILD_DIR/$APP_BUNDLE/Contents/Resources"
+
+# Licenses of the app and of the library linked into it. They go inside the bundle:
+# the Homebrew formula relies on the archive holding nothing but the .app
+cp LICENSE "$BUILD_DIR/$APP_BUNDLE/Contents/Resources/LICENSE"
+cp .build/checkouts/Yams/LICENSE "$BUILD_DIR/$APP_BUNDLE/Contents/Resources/LICENSE-Yams"
 
 # Ad-hoc sign the app bundle (required for notifications to work)
 echo "Signing app bundle..."

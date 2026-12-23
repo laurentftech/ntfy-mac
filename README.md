@@ -62,6 +62,10 @@ cd ntfy-macos
 sudo cp -r .build/release/ntfy-macos.app /Applications/
 ```
 
+### Verifying a Release
+
+Releases after v1.6.1 are signed: `gh attestation verify` proves that the archive was built from this repository by its release workflow. See [Verifying a release](SECURITY.md#verifying-a-release).
+
 ### Updating
 
 ```bash
@@ -484,7 +488,7 @@ If the permission dialog is unresponsive:
 
 ## Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, propose changes and test them. Report security issues privately, as described in [SECURITY.md](SECURITY.md).
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, propose changes and test them. Report security issues privately, as described in [SECURITY.md](SECURITY.md). See also the [governance](GOVERNANCE.md), the [roadmap](ROADMAP.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

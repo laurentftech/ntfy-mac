@@ -21,6 +21,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The tag name ends up in file names, URLs and the Homebrew formula
+      - name: Tag must be a version
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag is not of the form vX.Y.Z"
+            exit 1
+          fi
+
       - name: Tagged commit must be on main
         run: |
           git fetch origin main
@@ -65,12 +73,13 @@ jobs:
       
       - name: Get version
         id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
 
       - name: Update Info.plist version from tag
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          VERSION_CLEAN="${{ steps.version.outputs.VERSION }}"
-          VERSION_CLEAN="${VERSION_CLEAN#v}"
+          VERSION_CLEAN="${VERSION#v}"
           BUILD="${VERSION_CLEAN//./}"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION_CLEAN}" Resources/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD}" Resources/Info.plist
@@ -94,12 +103,16 @@ jobs:
             fi
           done
       
-      - name: Create app archive
+      - name: Create app archive, SBOM and license
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          cd .build/release
-          tar -czf ntfy-macos-${{ steps.version.outputs.VERSION }}.tar.gz ntfy-macos.app
-      
-      # SLSA build provenance for the archive, signed with Sigstore and stored as a
+          ARCHIVE=".build/release/ntfy-macos-${VERSION}.tar.gz"
+          scripts/package-release.sh .build/release/ntfy-macos.app "$ARCHIVE"
+          scripts/sbom.sh "$VERSION" "$ARCHIVE" > ".build/release/ntfy-macos-${VERSION}.spdx.json"
+          cp LICENSE .build/release/LICENSE
+
+      # SLSA build provenance for every file of the release, signed with Sigstore and stored as a
       # GitHub attestation. The bundle is also attached to the release, where
       # OpenSSF Scorecard looks for signatures. Verify with:
       #   gh attestation verify ntfy-macos-<version>.tar.gz -R laurentftech/ntfy-macos
@@ -107,7 +120,10 @@ jobs:
         id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: .build/release/ntfy-macos-${{ steps.version.outputs.VERSION }}.tar.gz
+          subject-path: |
+            .build/release/ntfy-macos-${{ steps.version.outputs.VERSION }}.tar.gz
+            .build/release/ntfy-macos-${{ steps.version.outputs.VERSION }}.spdx.json
+            .build/release/LICENSE
 
       - name: Name the provenance bundle after the archive
         env:
@@ -121,6 +137,8 @@ jobs:
           files: |
             .build/release/ntfy-macos-${{ steps.version.outputs.VERSION }}.tar.gz
             .build/release/ntfy-macos-${{ steps.version.outputs.VERSION }}.tar.gz.sigstore.json
+            .build/release/ntfy-macos-${{ steps.version.outputs.VERSION }}.spdx.json
+            .build/release/LICENSE
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

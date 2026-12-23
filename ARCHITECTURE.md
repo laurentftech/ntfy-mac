@@ -71,7 +71,7 @@ flowchart LR
 | `ConfigWatcher.swift` | Watches the config file with a `DispatchSource` and re-arms itself when editors replace the file (delete and rename). |
 | `NotificationPayload.swift` | Pure logic that turns a message and its topic config into what the notification shows and carries: text, click target, actions. Also `URLOpenPolicy`, which decides whether a URL may be opened. |
 | `NotificationManager.swift` | Posts notifications through `NotificationCenterClient`: priority styles and sounds, icons, action categories. It also handles clicks and action buttons (open a URL, run a script, Shortcut or AppleScript, send an HTTP action). |
-| `NotificationActionResolver.swift` | Resolves what a notification click does from the message. |
+| `NotificationActionResolver.swift` | Not used by the app, only by its own tests. `NotificationResponseAction`, in `NotificationPayload.swift`, resolves clicks. |
 | `SystemNotificationCenter.swift` | The real `UNUserNotificationCenter` behind `NotificationCenterClient`. It works only inside the app bundle, so it is excluded from coverage. |
 | `ScriptRunner.swift` | Runs shell scripts, Shortcuts (`/usr/bin/shortcuts`) and AppleScript (`/usr/bin/osascript`) in the background. |
 | `LocalNotificationServer.swift` | Optional HTTP server on 127.0.0.1 that accepts `POST /notify` and `GET /health`, so local scripts can post notifications without an ntfy server. |
@@ -193,6 +193,9 @@ The package builds in **Swift 6 language mode** with strict concurrency checking
 
 ## Security boundaries
 
+The [assurance case](docs/ASSURANCE_CASE.md) gives the threat model and the known
+limits.
+
 - **Scripts** only come from the local config: `auto_run_script` and topic
   actions. A message never names what runs, but its body is passed to the
   script.
@@ -238,7 +241,12 @@ processes:
 | Workflow | What it does |
 |----------|--------------|
 | `build.yml` | On every push and pull request: release build, tests with coverage, coverage report. On `main`, it also publishes the coverage badge to `gh-pages`. |
-| `release.yml` | On a `v*` tag on `main`, once Build & Test is green on that commit, it: <ol><li>builds the universal app bundle (`UNIVERSAL=1 build-app.sh`, Apple Silicon and Intel);</li><li>attests its provenance with Sigstore;</li><li>creates the GitHub release with the archive and the attestation bundle;</li><li>updates the formula in [homebrew-ntfy-macos](https://github.com/laurentftech/homebrew-ntfy-macos).</li></ol> |
+| `release.yml` | On a `v*` tag on `main`, once Build & Test is green on that commit, it: <ol><li>builds the universal app bundle (`UNIVERSAL=1 build-app.sh`, Apple Silicon and Intel);</li><li>packs the archive (`scripts/package-release.sh`) and writes its SBOM (`scripts/sbom.sh`);</li><li>attests their provenance with Sigstore;</li><li>creates the GitHub release with the archive, the SBOM, the license and the attestation bundle;</li><li>updates the formula in [homebrew-ntfy-macos](https://github.com/laurentftech/homebrew-ntfy-macos).</li></ol> |
+| `lint.yml` | Checks the format of the Swift code (`.swift-format`) and the license headers. |
+| `sanitizers.yml` | Runs the tests under Address Sanitizer and Thread Sanitizer. |
+| `reproducible.yml` | On `main`, builds the release archive twice and checks that both are identical. |
+| `dependency-review.yml` | Refuses pull requests that add a vulnerable dependency or a license that isn't allowed. |
+| `dco.yml` | Checks that every commit of a pull request is signed off. |
 | `retry-no-runner.yml` | Re-runs Build & Test or Release when no macOS runner picked up the job (at most twice). |
 | `scorecard.yml` | Runs the OpenSSF Scorecard analysis every week and on pushes to `main`. |
 
