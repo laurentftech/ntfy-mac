@@ -483,7 +483,7 @@ If the permission dialog is unresponsive:
 
 ## Contributing
 
-Contributions are welcome! Please open issues or pull requests on GitHub.
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, propose changes and test them. Report security issues privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
