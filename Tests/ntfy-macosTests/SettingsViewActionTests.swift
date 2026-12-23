@@ -243,11 +243,16 @@ final class SettingsViewActionTests: XCTestCase {
         XCTAssertNil(previewer.current)
     }
 
-    func testSoundPreviewDefaultsToTheSystemSounds() {
-        // .none plays nothing, so the test stays silent while the default sound loaders are set up
+    func testSoundPreviewLoadsTheSystemSounds() {
         let previewer = SoundPreviewer()
+        previewer.preview(.glass)
+        let glass = previewer.current
+        XCTAssertNotNil(glass, "macOS ships the Glass sound")
+
+        // Stopped at once, so the test stays (nearly) silent
         previewer.preview(.none)
         XCTAssertNil(previewer.current)
+        XCTAssertFalse(glass?.isPlaying ?? false)
     }
 
     func testSoundPreviewSkipsSoundsThatDoNotLoad() {
