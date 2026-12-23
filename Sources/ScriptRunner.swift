@@ -22,6 +22,27 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
     /// Enhanced PATH for script execution including common Homebrew and system directories
     private let enhancedPATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+    private let shortcutsPath: String
+    private let osascriptPath: String
+    private let runInBackground: @Sendable (@escaping @Sendable () -> Void) -> Void
+
+    /// - Parameters:
+    ///   - shortcutsPath: the `shortcuts` command
+    ///   - osascriptPath: the `osascript` command
+    ///   - runInBackground: runs the work of `runScript`, `runShortcut` and the AppleScript runs;
+    ///     tests pass one that runs it at once
+    init(
+        shortcutsPath: String = "/usr/bin/shortcuts",
+        osascriptPath: String = "/usr/bin/osascript",
+        runInBackground: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = { work in
+            DispatchQueue.global(qos: .utility).async(execute: work)
+        }
+    ) {
+        self.shortcutsPath = shortcutsPath
+        self.osascriptPath = osascriptPath
+        self.runInBackground = runInBackground
+    }
+
     /// Extracts the executable path from a config string that may include embedded arguments.
     /// e.g. "/path/to/script.sh --flag value" → "/path/to/script.sh"
     private func extractScriptPath(from pathWithArgs: String) -> String? {
@@ -39,7 +60,7 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
     /// Runs a shell script asynchronously with the message body as an argument
     /// Additional message context can be passed via environment variables
     func runScript(at path: String, withArgument argument: String? = nil, extraEnv: [String: String]? = nil) {
-        DispatchQueue.global(qos: .utility).async { [enhancedPATH = self.enhancedPATH] in
+        runInBackground { [enhancedPATH = self.enhancedPATH] in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             // Use -c so shell parses embedded arguments in path (e.g. "script.sh --flag value")
@@ -148,9 +169,9 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
 
     /// Runs a macOS Shortcut asynchronously with an optional input string
     func runShortcut(named shortcutName: String, withInput input: String? = nil) {
-        DispatchQueue.global(qos: .utility).async {
+        runInBackground {
             let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
+            process.executableURL = URL(fileURLWithPath: self.shortcutsPath)
             var args = ["run", shortcutName]
             var inputDirectory: URL?
             if let input = input {
@@ -196,9 +217,9 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
 
     /// Runs an AppleScript from an inline script string
     func runAppleScript(source: String) {
-        DispatchQueue.global(qos: .utility).async {
+        runInBackground {
             let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.executableURL = URL(fileURLWithPath: self.osascriptPath)
             process.arguments = ["-e", source]
 
             let outputPipe = Pipe()
@@ -231,9 +252,9 @@ final class ScriptRunner: ScriptRunnerProtocol, @unchecked Sendable {
 
     /// Runs an AppleScript from a file path
     func runAppleScriptFile(at path: String) {
-        DispatchQueue.global(qos: .utility).async {
+        runInBackground {
             let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.executableURL = URL(fileURLWithPath: self.osascriptPath)
             process.arguments = [path]
 
             let outputPipe = Pipe()

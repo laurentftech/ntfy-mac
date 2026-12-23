@@ -127,6 +127,7 @@ struct TokenSheetView: View {
                             }
                             .buttonStyle(.borderless)
                             .help("Remove token")
+                            .accessibilityLabel("Remove token")
                         }
                     }
                 } header: {

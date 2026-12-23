@@ -15,6 +15,9 @@
 #   inside the test process; everything it calls is in other files.
 # - Sources/AppConstants.swift: constants read from the app bundle's Info.plist, with
 #   no logic; its fallback branches depend on how the binary is packaged.
+# - Sources/SystemNotificationCenter.swift: one-line forwards to UNUserNotificationCenter,
+#   which only works inside an app bundle, so not in the test process; tests use a fake
+#   NotificationCenterClient instead.
 #
 # Usage: scripts/coverage-report.sh [lines-min] [per-file-min] [branches-min] [functions-min]
 #   (all percentages; per-file-min applies to every measure; unset means 0)
@@ -51,7 +54,7 @@ REPORT=$(jq -r --arg root "$PWD/" \
   | [ .data[0].files[]
     | select(.filename | contains("/Sources/"))
     | select(.filename | contains("/.build/") | not)
-    | select(.filename | (endswith("/Sources/main.swift") or endswith("/Sources/AppConstants.swift")) | not)
+    | select(.filename | (endswith("/Sources/main.swift") or endswith("/Sources/AppConstants.swift") or endswith("/Sources/SystemNotificationCenter.swift")) | not)
     | { file: (.filename | ltrimstr($root)),
         lines: m(.summary.lines),
         branches: m(.summary.regions),
@@ -70,7 +73,7 @@ REPORT=$(jq -r --arg root "$PWD/" \
     "|---------|---------:|--------:|",
     ( measures[] as $k | "| \($k | ascii_upcase[0:1] + .[1:]) | \($totals[$k] | shown) | \($min[$k])% |" ),
     "",
-    "_Branches are llvm-cov regions: Swift emits no branch regions, but each arm of an if, guard, switch case, ternary, && or || is a region. Every file must reach \($fileMin)% for each measure it has. Not counted: Sources/main.swift (entry point), Sources/AppConstants.swift (bundle constants)._",
+    "_Branches are llvm-cov regions: Swift emits no branch regions, but each arm of an if, guard, switch case, ternary, && or || is a region. Every file must reach \($fileMin)% for each measure it has. Not counted: Sources/main.swift (entry point), Sources/AppConstants.swift (bundle constants), Sources/SystemNotificationCenter.swift (system notification center, app bundle only)._",
     "",
     "| File | Lines | Branches | Functions |",
     "|------|------:|---------:|----------:|",
@@ -95,7 +98,7 @@ DETAILS=$(jq -r --arg root "$PWD/" --argjson fileMin "$FILE_MINIMUM" '
   [ .data[0].files[]
     | select(.filename | contains("/Sources/"))
     | select(.filename | contains("/.build/") | not)
-    | select(.filename | (endswith("/Sources/main.swift") or endswith("/Sources/AppConstants.swift")) | not)
+    | select(.filename | (endswith("/Sources/main.swift") or endswith("/Sources/AppConstants.swift") or endswith("/Sources/SystemNotificationCenter.swift")) | not)
     | select(.summary | below) | .filename ] as $low
   | .data[0].functions as $functions
   | $low[] as $file

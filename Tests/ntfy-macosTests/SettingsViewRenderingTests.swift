@@ -113,9 +113,27 @@ final class SettingsViewRenderingTests: XCTestCase {
         }
     }
 
+    func testTopicRowFetchToggleLeavesTheKeyUnsetWhenOff() {
+        let box = TopicBox(EditableTopic(name: "alerts"))
+        let row = TopicRowView(topic: Binding(get: { box.topic }, set: { box.topic = $0 }), isLocked: false, onDelete: nil)
+
+        XCTAssertFalse(row.fetchMissed.wrappedValue)
+        row.fetchMissed.wrappedValue = true
+        XCTAssertEqual(box.topic.fetchMissed, true)
+        XCTAssertTrue(row.fetchMissed.wrappedValue)
+        row.fetchMissed.wrappedValue = false
+        XCTAssertNil(box.topic.fetchMissed, "off is the default, so the key is left out")
+    }
+
     func testRendersTopicRowLockedAndUnlocked() {
         let topic = EditableTopic(name: "alerts", fetchMissed: true)
         ViewRenderer.render(TopicRowView(topic: .constant(topic), isLocked: true, onDelete: nil), size: NSSize(width: 400, height: 40))
         ViewRenderer.render(TopicRowView(topic: .constant(topic), isLocked: false, onDelete: {}), size: NSSize(width: 400, height: 40))
     }
+}
+
+/// Holds a topic for a hand-made binding
+private final class TopicBox: @unchecked Sendable {
+    var topic: EditableTopic
+    init(_ topic: EditableTopic) { self.topic = topic }
 }

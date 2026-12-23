@@ -244,7 +244,7 @@ class SettingsViewModel: ObservableObject {
 
         // Write YAML
         do {
-            try ConfigManager.saveConfig(appConfig, to: configPath)
+            try ConfigManager.saveConfig(appConfig, to: configPath ?? ConfigManager.defaultConfigPath)
             hasUnsavedChanges = false
 
             // Update originalUrl for all servers after successful save

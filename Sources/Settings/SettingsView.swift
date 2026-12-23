@@ -223,6 +223,7 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
             .help("Copy to clipboard")
+            .accessibilityLabel("Copy \(label)")
         }
         .padding(10)
         .background(
@@ -255,6 +256,7 @@ struct SettingsView: View {
             }
             .buttonStyle(.plain)
             .help(viewModel.isLocked ? "Unlock to edit" : "Lock editing")
+            .accessibilityLabel(viewModel.isLocked ? "Unlock to edit" : "Lock editing")
 
             Divider()
                 .frame(height: 16)
@@ -272,6 +274,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(viewModel.isLocked)
+                .accessibilityLabel("Remove server")
             }
 
             Spacer()

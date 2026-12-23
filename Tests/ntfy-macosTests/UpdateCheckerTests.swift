@@ -265,6 +265,33 @@ final class UpdateCheckerCheckTests: XCTestCase {
         timer?.invalidate()
     }
 
+    func testFirstAndPeriodicTimersRunTheCheck() async {
+        stubRelease("v1.1.0")
+        let checker = checker()
+        checker.start()
+        let initialTimer = checker.initialTimer
+        let timer = checker.timer
+        defer {
+            initialTimer?.invalidate()
+            timer?.invalidate()
+        }
+
+        initialTimer?.fire()
+        await waitUntil { self.shown.count == 1 }
+        timer?.fire()
+        await waitUntil { self.shown.count == 2 }
+
+        XCTAssertEqual(shown.map(\.version), ["v1.1.0", "v1.1.0"])
+        XCTAssertEqual(notified, ["v1.1.0"])
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition(), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     func testStartIsSkippedForDevelopmentBuilds() {
         let checker = checker(currentVersion: "dev")
         checker.start()

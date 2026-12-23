@@ -257,6 +257,19 @@ final class NotificationManagerFlowTests: XCTestCase {
         XCTAssertEqual(center.badgeClears, 1)
     }
 
+    func testURLsWithoutSchemeOrHostAreRefused() {
+        // "news" allows http(s) on any domain; "alerts" only example.com
+        manager.perform(.openURL(URL(string: "relative/page")!), topic: "news")
+        manager.perform(.openURL(URL(string: "https:no-host")!), topic: "alerts")
+        XCTAssertTrue(opened.urls.isEmpty)
+    }
+
+    func testResponseWithoutTopicStillClearsBadge() {
+        manager.handleResponse(actionIdentifier: UNNotificationDismissActionIdentifier, userInfo: [:])
+        XCTAssertTrue(opened.urls.isEmpty)
+        XCTAssertEqual(center.badgeClears, 1)
+    }
+
     func testConfigActionsRunThroughScriptRunnerOrOpenURL() {
         manager.handleResponse(actionIdentifier: "action-run-script", userInfo: ["topic": "alerts", "messageBody": "hello"])
         manager.handleResponse(actionIdentifier: "action-open-site", userInfo: ["topic": "alerts"])
