@@ -6,12 +6,12 @@ import AppKit
 final class CommandCopier: ObservableObject {
     @Published private(set) var copiedCommand: String?
     private let resetDelay: TimeInterval
-    private let writeToPasteboard: (String) -> Void
+    private let writeToPasteboard: @MainActor (String) -> Void
 
     /// - Parameters:
     ///   - resetDelay: how long a command stays marked as copied
     ///   - writeToPasteboard: puts the command on the clipboard
-    init(resetDelay: TimeInterval = 2, writeToPasteboard: @escaping (String) -> Void = CommandCopier.writeToGeneralPasteboard) {
+    init(resetDelay: TimeInterval = 2, writeToPasteboard: @escaping @MainActor (String) -> Void = { CommandCopier.writeToGeneralPasteboard($0) }) {
         self.resetDelay = resetDelay
         self.writeToPasteboard = writeToPasteboard
     }
