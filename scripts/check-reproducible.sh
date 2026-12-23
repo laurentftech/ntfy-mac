@@ -20,7 +20,7 @@ mkdir "$WORK/src"
 git ls-files -z --cached --others --exclude-standard | xargs -0 tar -cf - | tar -xf - -C "$WORK/src"
 
 for run in 1 2; do
-    (cd "$WORK/src" && UNIVERSAL=1 ./build-app.sh > "$WORK/build-$run.log" 2>&1) || {
+    (cd "$WORK/src" && UNIVERSAL=1 WITHOUT_SOUNDS=1 ./build-app.sh > "$WORK/build-$run.log" 2>&1) || {
         tail -30 "$WORK/build-$run.log" >&2
         exit 1
     }

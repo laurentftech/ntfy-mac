@@ -241,7 +241,7 @@ processes:
 | Workflow | What it does |
 |----------|--------------|
 | `build.yml` | On every push and pull request: release build, tests with coverage, coverage report. On `main`, it also publishes the coverage badge to `gh-pages`. |
-| `release.yml` | On a `v*` tag on `main`, once Build & Test is green on that commit, it: <ol><li>builds the universal app bundle (`UNIVERSAL=1 build-app.sh`, Apple Silicon and Intel);</li><li>packs the archive (`scripts/package-release.sh`) and writes its SBOM (`scripts/sbom.sh`);</li><li>attests their provenance with Sigstore;</li><li>creates the GitHub release with the archive, the SBOM, the license and the attestation bundle;</li><li>updates the formula in [homebrew-ntfy-macos](https://github.com/laurentftech/homebrew-ntfy-macos).</li></ol> |
+| `release.yml` | On a `v*` tag on `main`, once Build & Test is green on that commit, it: <ol><li>builds the universal app bundle (`UNIVERSAL=1 WITHOUT_SOUNDS=1 build-app.sh`, Apple Silicon and Intel);</li><li>packs the archive (`scripts/package-release.sh`) and writes its SBOM (`scripts/sbom.sh`);</li><li>attests their provenance with Sigstore;</li><li>creates the GitHub release with the archive, the SBOM, the license and the attestation bundle;</li><li>updates the formula in [homebrew-ntfy-macos](https://github.com/laurentftech/homebrew-ntfy-macos).</li></ol> |
 | `lint.yml` | Checks the format of the Swift code (`.swift-format`) and the license headers. |
 | `sanitizers.yml` | Runs the tests under Address Sanitizer and Thread Sanitizer. |
 | `reproducible.yml` | On `main`, builds the release archive twice and checks that both are identical. |
@@ -251,7 +251,9 @@ processes:
 | `scorecard.yml` | Runs the OpenSSF Scorecard analysis every week and on pushes to `main`. |
 
 The Homebrew formula installs the prebuilt app from the release, so users need
-neither Xcode nor a Swift toolchain.
+neither Xcode nor a Swift toolchain. The archive leaves out the macOS alert sounds,
+which are Apple's: the formula copies them from `/System/Library/Sounds` into the
+bundle, then signs it again.
 
 ## Where to change what
 

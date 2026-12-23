@@ -90,7 +90,7 @@ jobs:
       - name: Build and Sign app bundle
         run: |
           chmod +x build-app.sh
-          UNIVERSAL=1 ./build-app.sh
+          UNIVERSAL=1 WITHOUT_SOUNDS=1 ./build-app.sh
 
       - name: Check app binary is universal
         run: |
@@ -180,7 +180,12 @@ jobs:
             def install
               # The archive holds only ntfy-macos.app, so Homebrew has already
               # changed into the bundle: its Contents go into prefix/ntfy-macos.app.
-              (prefix/"ntfy-macos.app").install Dir["*"]
+              app = prefix/"ntfy-macos.app"
+              app.install Dir["*"]
+              # The archive doesn't redistribute the macOS sounds: copy this Mac's own.
+              # Notifications only play sounds from the bundle, whose signature seals them.
+              cp Dir["/System/Library/Sounds/*.aiff"], app/"Contents/Resources"
+              system "codesign", "--force", "--deep", "--sign", "-", app
               bin.install_symlink prefix/"ntfy-macos.app/Contents/MacOS/ntfy-macos"
             end
 

@@ -49,7 +49,9 @@ the bundle attached to the release.
 
 Homebrew checks the archive against the SHA-256 in the formula. The app itself is
 signed ad hoc, not with an Apple Developer ID, so `codesign` and Gatekeeper
-can't tell you who built it: use the command above.
+can't tell you who built it: use the command above. The formula signs the app
+again after adding the Mac's own alert sounds, so verify the archive, not the
+installed app.
 
 ## Dependencies
 

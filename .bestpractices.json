@@ -116,7 +116,7 @@
   "osps_le_02_01_status": "Met",
   "osps_le_02_01_justification": "MIT License, OSI-approved.",
   "osps_le_02_02_status": "Met",
-  "osps_le_02_02_justification": "The app is released under the MIT License, and so is Yams, the library linked into it; both licenses are in the bundle. The bundle also holds copies of macOS's system alert sounds, which are data, not software.",
+  "osps_le_02_02_justification": "The app is released under the MIT License, and so is Yams, the library linked into it; both licenses are in the bundle. The archive holds no macOS system sounds: the Homebrew formula copies them from the user's own Mac.",
   "osps_le_03_01_status": "Met",
   "osps_le_03_01_justification": "LICENSE at the repository root. https://github.com/laurentftech/ntfy-macos/blob/main/LICENSE",
   "osps_qa_01_01_status": "Met",

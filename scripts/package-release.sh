@@ -16,6 +16,11 @@ OUTPUT="${2:?Usage: package-release.sh <app-bundle> <output.tar.gz>}"
 # Date of the commit, unless the caller sets another
 EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
 
+if [ -n "$(find "$APP" -name '*.aiff')" ]; then
+    echo "The bundle contains macOS system sounds: build it with WITHOUT_SOUNDS=1" >&2
+    exit 1
+fi
+
 STAGING="$(mktemp -d)"
 trap 'rm -rf "$STAGING"' EXIT
 NAME="$(basename "$APP")"

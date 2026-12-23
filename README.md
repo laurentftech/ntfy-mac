@@ -80,6 +80,8 @@ ntfy-macos checks GitHub once a day for a new release. When one is available, it
 
 **Note**: Homebrew installs the prebuilt universal app (Apple Silicon and Intel) from the GitHub release, so it needs neither Xcode nor the Command Line Tools. Building from source requires Xcode.
 
+The release archive doesn't contain the macOS alert sounds you can choose for notifications. The Homebrew formula copies them from your Mac into the app and signs it again. If you use the archive without Homebrew, notifications play the default sound instead of the one you chose.
+
 ## Quick Start
 
 1. **Initialize Configuration**
