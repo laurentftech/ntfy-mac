@@ -117,11 +117,7 @@ struct TokenSheetView: View {
                                 systemImage: server.storeInKeychain ? "key.fill" : "doc.text"
                             )
                             Spacer()
-                            Button {
-                                server.token = ""
-                                server.storeInKeychain = false
-                                dismiss()
-                            } label: {
+                            Button(action: removeToken) {
                                 Image(systemName: "trash")
                                     .foregroundStyle(.red)
                             }
@@ -151,16 +147,10 @@ struct TokenSheetView: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Cancel") {
-                    dismiss()
-                }
+                Button("Cancel", action: cancel)
                 .keyboardShortcut(.escape, modifiers: [])
 
-                Button("Save Token") {
-                    server.token = tokenText
-                    server.storeInKeychain = (storageChoice == .keychain)
-                    dismiss()
-                }
+                Button("Save Token", action: saveToken)
                 .disabled(tokenText.trimmingCharacters(in: .whitespaces).isEmpty)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
@@ -171,5 +161,23 @@ struct TokenSheetView: View {
         .onAppear {
             storageChoice = server.storeInKeychain ? .keychain : .configFile
         }
+    }
+
+    // Internal for testing
+
+    func removeToken() {
+        server.token = ""
+        server.storeInKeychain = false
+        dismiss()
+    }
+
+    func cancel() {
+        dismiss()
+    }
+
+    func saveToken() {
+        server.token = tokenText
+        server.storeInKeychain = (storageChoice == .keychain)
+        dismiss()
     }
 }

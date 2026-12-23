@@ -275,6 +275,36 @@ class SettingsViewModel: ObservableObject {
         selectedServerID = server.id
     }
 
+    /// The server whose page is shown, if any
+    var selectedServer: EditableServer? {
+        guard let id = selectedServerID else { return nil }
+        return servers.first { $0.id == id }
+    }
+
+    func toggleLock() {
+        isLocked.toggle()
+    }
+
+    /// Unlocks editing and adds an empty server, from the empty Settings window
+    func unlockAndAddServer() {
+        isLocked = false
+        addServer()
+    }
+
+    func removeSelectedServer() {
+        if let selectedServer {
+            removeServer(selectedServer)
+        }
+    }
+
+    /// Removes the servers at these sidebar positions, unless editing is locked
+    func removeServers(at offsets: IndexSet) {
+        guard !isLocked else { return }
+        for server in offsets.map({ servers[$0] }) {
+            removeServer(server)
+        }
+    }
+
     func removeServer(_ server: EditableServer) {
         servers.removeAll { $0.id == server.id }
         if selectedServerID == server.id {

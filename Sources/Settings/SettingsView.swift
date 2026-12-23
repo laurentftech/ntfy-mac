@@ -4,7 +4,7 @@ import AppKit
 struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @State private var copiedCommand: String?
-    @State private var previewSound: NSSound?
+    @State private var soundPreviewer = SoundPreviewer()
     @State private var statusTimer: Timer?
 
     private var isLocalServerEnabled: Bool {
@@ -90,12 +90,7 @@ struct SettingsView: View {
                 }
                 .tag(SettingsNavigationItem.server(server.id))
             }
-            .onDelete { indexSet in
-                guard !viewModel.isLocked else { return }
-                for index in indexSet {
-                    viewModel.removeServer(viewModel.servers[index])
-                }
-            }
+            .onDelete(perform: viewModel.removeServers(at:))
         }
     }
 
@@ -249,9 +244,7 @@ struct SettingsView: View {
 
     private var bottomBar: some View {
         HStack {
-            Button {
-                viewModel.isLocked.toggle()
-            } label: {
+            Button(action: viewModel.toggleLock) {
                 Image(systemName: viewModel.isLocked ? "lock.fill" : "lock.open.fill")
             }
             .buttonStyle(.plain)
@@ -267,9 +260,8 @@ struct SettingsView: View {
             .buttonStyle(.borderless)
             .disabled(viewModel.isLocked)
 
-            if let selectedID = viewModel.selectedServerID,
-               let server = viewModel.servers.first(where: { $0.id == selectedID }) {
-                Button(action: { viewModel.removeServer(server) }) {
+            if viewModel.selectedServer != nil {
+                Button(action: viewModel.removeSelectedServer) {
                     Image(systemName: "minus")
                 }
                 .buttonStyle(.borderless)
@@ -353,37 +345,11 @@ struct SettingsView: View {
     }
 
     private var soundMenu: some View {
-        Menu {
-            ForEach(NotificationSoundSetting.allCases.filter { $0 != .critical }) { sound in
-                Button {
-                    viewModel.notificationSound = sound
-                } label: {
-                    if viewModel.notificationSound == sound {
-                        Label(sound.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(sound.displayName)
-                    }
-                }
-                .onHover { isHovering in
-                    if isHovering {
-                        previewNotificationSound(sound)
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Text(viewModel.notificationSound.displayName)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
-        }
-        .menuStyle(.borderlessButton)
-        .disabled(viewModel.isLocked)
-        .accessibilityLabel("Routine notification sound")
+        soundMenu(
+            selection: $viewModel.notificationSound,
+            choices: NotificationSoundSetting.allCases.filter { $0 != .critical },
+            accessibilityLabel: "Routine notification sound"
+        )
     }
 
     private var highPrioritySoundLayout: some View {
@@ -400,12 +366,25 @@ struct SettingsView: View {
     }
 
     private var highSoundMenu: some View {
+        soundMenu(
+            selection: $viewModel.notificationSoundHigh,
+            choices: NotificationSoundSetting.allCases,
+            accessibilityLabel: "High priority notification sound"
+        )
+    }
+
+    /// A sound picker that previews each sound on hover
+    private func soundMenu(
+        selection: Binding<NotificationSoundSetting>,
+        choices: [NotificationSoundSetting],
+        accessibilityLabel: String
+    ) -> some View {
         Menu {
-            ForEach(NotificationSoundSetting.allCases) { sound in
+            ForEach(choices) { sound in
                 Button {
-                    viewModel.notificationSoundHigh = sound
+                    selection.wrappedValue = sound
                 } label: {
-                    if viewModel.notificationSoundHigh == sound {
+                    if selection.wrappedValue == sound {
                         Label(sound.displayName, systemImage: "checkmark")
                     } else {
                         Text(sound.displayName)
@@ -413,13 +392,13 @@ struct SettingsView: View {
                 }
                 .onHover { isHovering in
                     if isHovering {
-                        previewNotificationSound(sound)
+                        soundPreviewer.preview(sound)
                     }
                 }
             }
         } label: {
             HStack(spacing: 8) {
-                Text(viewModel.notificationSoundHigh.displayName)
+                Text(selection.wrappedValue.displayName)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -430,28 +409,7 @@ struct SettingsView: View {
         }
         .menuStyle(.borderlessButton)
         .disabled(viewModel.isLocked)
-        .accessibilityLabel("High priority notification sound")
-    }
-
-    private func previewNotificationSound(_ sound: NotificationSoundSetting) {
-        previewSound?.stop()
-
-        // No public API plays the critical alert sound outside a notification; approximate with the beep
-        if sound == .systemDefault || sound == .critical {
-            previewSound = nil
-            NSSound.beep()
-            return
-        }
-
-        if sound == .none {
-            previewSound = nil
-            return
-        }
-
-        guard let name = sound.systemSoundName,
-              let soundToPlay = NSSound(named: NSSound.Name(name)) else { return }
-        previewSound = soundToPlay
-        soundToPlay.play()
+        .accessibilityLabel(accessibilityLabel)
     }
 
     private var localServerDetailView: some View {
@@ -472,10 +430,7 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
             Text("Select a server or add one")
                 .foregroundStyle(.secondary)
-            Button("Add Server") {
-                viewModel.isLocked = false
-                viewModel.addServer()
-            }
+            Button("Add Server", action: viewModel.unlockAndAddServer)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -496,14 +451,10 @@ struct SettingsView: View {
                 Spacer()
 
                 if !viewModel.isLocked {
-                    Button("Cancel") {
-                        viewModel.cancel()
-                    }
+                    Button("Cancel", action: viewModel.cancel)
                     .keyboardShortcut(.escape, modifiers: [])
 
-                    Button("Save") {
-                        viewModel.save()
-                    }
+                    Button("Save", action: viewModel.save)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(!viewModel.hasUnsavedChanges)
                     .buttonStyle(.borderedProminent)

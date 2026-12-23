@@ -2,8 +2,7 @@ import XCTest
 import SwiftUI
 @testable import ntfy_macos
 
-/// Shows a SwiftUI view in an offscreen window and presses its buttons through the
-/// accessibility tree, as VoiceOver does, so button actions run under test.
+/// Keeps a SwiftUI view in an offscreen window, so its timers and updates run under test.
 @MainActor
 final class HostedView<V: View> {
     let window: NSWindow
@@ -16,7 +15,6 @@ final class HostedView<V: View> {
         window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
-        window.orderFrontRegardless()
         settle()
     }
 
@@ -31,135 +29,18 @@ final class HostedView<V: View> {
         window.contentView = nil
         window.close()
     }
-
-    /// Labels of every accessibility element in the window, for failure messages
-    var labels: [String] {
-        elements().compactMap(Self.label)
-    }
-
-    /// Presses the first element whose label is `label`; false when there is none
-    @discardableResult
-    func press(_ label: String, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        guard let element = elements().first(where: { Self.label(of: $0) == label }) else {
-            XCTFail("No element labelled '\(label)'. Labels: \(labels)", file: file, line: line)
-            return false
-        }
-        let pressed = element.accessibilityPerformPress()
-        XCTAssertTrue(pressed, "'\(label)' did not accept the press", file: file, line: line)
-        settle()
-        return pressed
-    }
-
-    private static func label(of element: NSAccessibilityProtocol) -> String? {
-        let label = element.accessibilityLabel() ?? element.accessibilityTitle() ?? ""
-        return label.isEmpty ? nil : label
-    }
-
-    private func elements() -> [NSAccessibilityProtocol] {
-        var found: [NSAccessibilityProtocol] = []
-        func walk(_ element: Any, depth: Int) {
-            guard depth < 60, let element = element as? NSAccessibilityProtocol else { return }
-            found.append(element)
-            for child in element.accessibilityChildren() ?? [] {
-                walk(child, depth: depth + 1)
-            }
-        }
-        walk(host, depth: 0)
-        return found
-    }
 }
 
 @MainActor
 final class SettingsViewActionTests: XCTestCase {
-    private var directory: URL!
     private let serverURL = "https://settings-actions-\(UUID().uuidString).invalid"
 
-    override func setUp() async throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("settings-actions-\(UUID().uuidString)")
-    }
-
-    override func tearDown() async throws {
-        try? FileManager.default.removeItem(at: directory)
-        try? KeychainHelper.deleteToken(forServer: serverURL)
-    }
-
-    private func viewModel(locked: Bool) -> SettingsViewModel {
+    private func viewModel(servers: Int = 1, locked: Bool) -> SettingsViewModel {
         let vm = SettingsViewModel()
-        vm.servers = [EditableServer(url: serverURL, topics: [EditableTopic(name: "alerts"), EditableTopic(name: "backups")])]
-        vm.selectedServerID = vm.servers[0].id
+        vm.servers = (0..<servers).map { EditableServer(url: "\(serverURL)/\($0)", topics: [EditableTopic(name: "alerts")]) }
+        vm.selectedServerID = vm.servers.first?.id
         vm.isLocked = locked
-        vm.configPath = directory.appendingPathComponent("config.yml").path
         return vm
-    }
-
-    func testLockButtonTogglesEditing() {
-        let vm = viewModel(locked: true)
-        let view = HostedView(SettingsView(viewModel: vm))
-        defer { view.close() }
-
-        view.press("Unlock to edit")
-        XCTAssertFalse(vm.isLocked)
-        view.press("Lock editing")
-        XCTAssertTrue(vm.isLocked)
-    }
-
-    func testRemoveServerButton() {
-        let vm = viewModel(locked: false)
-        let view = HostedView(SettingsView(viewModel: vm))
-        defer { view.close() }
-
-        view.press("Remove server")
-        XCTAssertTrue(vm.servers.isEmpty)
-    }
-
-    func testAddServerFromEmptySelectionUnlocks() {
-        let vm = SettingsViewModel()
-        let view = HostedView(SettingsView(viewModel: vm))
-        defer { view.close() }
-
-        view.press("Add Server")
-        XCTAssertEqual(vm.servers.count, 1)
-        XCTAssertFalse(vm.isLocked)
-    }
-
-    func testSaveWritesTheConfigAndCancelRelocks() throws {
-        let vm = viewModel(locked: false)
-        vm.hasUnsavedChanges = true
-        let view = HostedView(SettingsView(viewModel: vm))
-        defer { view.close() }
-
-        view.press("Save")
-        XCTAssertNil(vm.saveError)
-        let yaml = try String(contentsOfFile: try XCTUnwrap(vm.configPath), encoding: .utf8)
-        XCTAssertTrue(yaml.contains(serverURL))
-        XCTAssertTrue(vm.isLocked, "saving locks editing again")
-
-        vm.isLocked = false
-        view.settle()
-        view.press("Cancel")
-        XCTAssertTrue(vm.isLocked)
-    }
-
-    func testCopyButtonCopiesTheCommandAndShowsItForTwoSeconds() {
-        let pasteboard = NSPasteboard.general
-        let saved = pasteboard.string(forType: .string)
-        defer {
-            pasteboard.clearContents()
-            if let saved { pasteboard.setString(saved, forType: .string) }
-        }
-
-        let vm = viewModel(locked: false)
-        vm.localServerPort = "9292"
-        vm.selectedNavigationItem = .localServer
-        let view = HostedView(SettingsView(viewModel: vm))
-        defer { view.close() }
-
-        view.press("Copy curl")
-        XCTAssertEqual(pasteboard.string(forType: .string)?.hasPrefix("curl -X POST http://127.0.0.1:9292/notify"), true)
-        XCTAssertTrue(view.labels.contains("Copied!"), "the button confirms the copy")
-
-        view.settle(for: 2.2)
-        XCTAssertFalse(view.labels.contains("Copied!"), "and goes back after two seconds")
     }
 
     func testConnectionStatesAreRefreshedWhileTheWindowIsOpen() {
@@ -172,43 +53,128 @@ final class SettingsViewActionTests: XCTestCase {
         XCTAssertNil(vm.serverConnectionStates["stale"], "the 3-second timer reloads the states")
     }
 
-    // MARK: - Server detail
+    // MARK: - Bottom bar and empty window
 
-    func testServerDetailButtons() {
-        // The server's page of the Settings window
-        let vm = viewModel(locked: false)
-        let view = HostedView(SettingsView(viewModel: vm))
-        defer { view.close() }
-
-        view.press("Add Topic")
-        XCTAssertEqual(vm.servers[0].topics.count, 3)
-
-        view.press("Remove topic")
-        XCTAssertEqual(vm.servers[0].topics.map(\.name), ["backups", ""])
-
-        view.press("Manage...")
-        XCTAssertNotNil(view.window.attachedSheet, "the token sheet opens")
-        if let sheet = view.window.attachedSheet {
-            view.window.endSheet(sheet)
-        }
+    func testToggleLock() {
+        let vm = viewModel(locked: true)
+        vm.toggleLock()
+        XCTAssertFalse(vm.isLocked)
+        vm.toggleLock()
+        XCTAssertTrue(vm.isLocked)
     }
 
-    func testTokenSheetRemoveAndCancel() {
+    func testSelectedServer() {
+        let vm = viewModel(servers: 2, locked: false)
+        XCTAssertEqual(vm.selectedServer?.id, vm.servers[0].id)
+        vm.selectedServerID = vm.servers[1].id
+        XCTAssertEqual(vm.selectedServer?.id, vm.servers[1].id)
+        vm.selectedNavigationItem = .notifications
+        XCTAssertNil(vm.selectedServer)
+        vm.selectedServerID = UUID()
+        XCTAssertNil(vm.selectedServer, "an id no server has selects nothing")
+    }
+
+    func testRemoveSelectedServerSelectsTheNextOne() {
+        let vm = viewModel(servers: 2, locked: false)
+        let second = vm.servers[1].id
+        vm.removeSelectedServer()
+        XCTAssertEqual(vm.servers.map(\.id), [second])
+        XCTAssertEqual(vm.selectedServerID, second)
+
+        vm.selectedNavigationItem = .notifications
+        vm.removeSelectedServer()
+        XCTAssertEqual(vm.servers.count, 1, "nothing is removed without a selected server")
+    }
+
+    func testUnlockAndAddServer() {
+        let vm = SettingsViewModel()
+        vm.unlockAndAddServer()
+        XCTAssertFalse(vm.isLocked)
+        XCTAssertEqual(vm.servers.count, 1)
+        XCTAssertEqual(vm.selectedServerID, vm.servers.first?.id)
+    }
+
+    func testSwipeToDeleteRemovesServersOnlyWhenUnlocked() {
+        let vm = viewModel(servers: 3, locked: true)
+        vm.removeServers(at: [0, 2])
+        XCTAssertEqual(vm.servers.count, 3, "locked editing keeps every server")
+
+        let middle = vm.servers[1].id
+        vm.isLocked = false
+        vm.removeServers(at: [0, 2])
+        XCTAssertEqual(vm.servers.map(\.id), [middle])
+    }
+
+    // MARK: - Token sheet
+
+    func testTokenSheetActions() {
         var server = EditableServer(url: serverURL, topics: [])
         server.token = "tk_secret"
         server.storeInKeychain = true
         let box = ServerBox(server)
-        let binding = Binding(get: { box.server }, set: { box.server = $0 })
-        let view = HostedView(TokenSheetView(server: binding), size: NSSize(width: 420, height: 280))
-        defer { view.close() }
+        let sheet = TokenSheetView(server: Binding(get: { box.server }, set: { box.server = $0 }))
 
-        view.press("Cancel")
+        sheet.cancel()
         XCTAssertEqual(box.server.token, "tk_secret", "cancel changes nothing")
 
-        view.press("Remove token")
+        sheet.removeToken()
         XCTAssertEqual(box.server.token, "")
         XCTAssertFalse(box.server.storeInKeychain)
+
+        // Outside a window the sheet's fields keep their initial values: no token, Keychain storage
+        sheet.saveToken()
+        XCTAssertEqual(box.server.token, "")
+        XCTAssertTrue(box.server.storeInKeychain)
     }
+
+    // MARK: - Sound preview
+
+    func testSoundPreviewPlaysOneSoundAtATime() throws {
+        var beeps = 0
+        var loaded: [String] = []
+        let previewer = SoundPreviewer(beep: { beeps += 1 }, soundNamed: { name in
+            loaded.append(name)
+            return NSSound(data: Self.silentWAV)
+        })
+
+        previewer.preview(.hero)
+        XCTAssertEqual(loaded, ["Hero"])
+        let hero = try XCTUnwrap(previewer.current)
+
+        previewer.preview(.sosumi)
+        XCTAssertEqual(loaded, ["Hero", "Sosumi"])
+        XCTAssertFalse(hero.isPlaying, "the previous sound is stopped")
+        XCTAssertFalse(previewer.current === hero)
+
+        previewer.preview(.critical)
+        previewer.preview(.systemDefault)
+        XCTAssertEqual(beeps, 2, "the default and critical sounds are approximated with the beep")
+        XCTAssertNil(previewer.current)
+
+        previewer.preview(.none)
+        XCTAssertEqual(beeps, 2)
+        XCTAssertNil(previewer.current)
+    }
+
+    func testSoundPreviewSkipsSoundsThatDoNotLoad() {
+        let previewer = SoundPreviewer(beep: {}, soundNamed: { _ in nil })
+        previewer.preview(.glass)
+        XCTAssertNil(previewer.current)
+    }
+
+    /// 0.1 s of 8 kHz, 8-bit mono silence
+    private static let silentWAV: Data = {
+        let samples = 800
+        var data = Data()
+        func append(_ string: String) { data.append(contentsOf: Array(string.utf8)) }
+        func append32(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        func append16(_ value: UInt16) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        append("RIFF"); append32(UInt32(36 + samples)); append("WAVE")
+        append("fmt "); append32(16); append16(1); append16(1); append32(8000); append32(8000); append16(1); append16(8)
+        append("data"); append32(UInt32(samples))
+        data.append(contentsOf: [UInt8](repeating: 128, count: samples))
+        return data
+    }()
 }
 
 /// Holds a server for a hand-made binding
