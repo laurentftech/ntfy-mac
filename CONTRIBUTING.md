@@ -18,7 +18,8 @@ what you expected, and what happened, with the relevant part of the log
    the approach.
 2. Fork the repository and create a branch from `main`.
 3. Make your change, with tests (see below).
-4. Run `make test` (or `swift test`) and make sure the build has no warnings.
+4. Run `make test` (or `swift test`) and make sure the build has no warnings:
+   CI builds with `-warnings-as-errors`, so any warning fails it.
 5. Open a pull request against `main` that explains what changes and why, and
    links the issue it addresses.
 
