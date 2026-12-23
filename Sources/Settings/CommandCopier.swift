@@ -1,0 +1,36 @@
+import AppKit
+
+/// Copies a command to the clipboard and remembers it for a moment, so its Copy button
+/// can say "Copied!". A reference type rather than view state: the view only reads it.
+@MainActor
+final class CommandCopier: ObservableObject {
+    @Published private(set) var copiedCommand: String?
+    private let resetDelay: TimeInterval
+    private let writeToPasteboard: (String) -> Void
+
+    /// - Parameters:
+    ///   - resetDelay: how long a command stays marked as copied
+    ///   - writeToPasteboard: puts the command on the clipboard
+    init(resetDelay: TimeInterval = 2, writeToPasteboard: @escaping (String) -> Void = CommandCopier.writeToGeneralPasteboard) {
+        self.resetDelay = resetDelay
+        self.writeToPasteboard = writeToPasteboard
+    }
+
+    static func writeToGeneralPasteboard(_ string: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(string, forType: .string)
+    }
+
+    func copy(_ command: String) {
+        writeToPasteboard(command)
+        copiedCommand = command
+
+        let delay = UInt64(resetDelay * 1_000_000_000)
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delay)
+            // A later copy keeps its own mark
+            guard let self, self.copiedCommand == command else { return }
+            self.copiedCommand = nil
+        }
+    }
+}

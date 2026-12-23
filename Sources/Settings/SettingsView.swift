@@ -3,9 +3,15 @@ import AppKit
 
 struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
-    @State private var copiedCommand: String?
+    @StateObject private var copier: CommandCopier
     @State private var soundPreviewer = SoundPreviewer()
     @State private var statusTimer: Timer?
+
+    /// - Parameter copier: copies the example commands; injectable for tests
+    init(viewModel: SettingsViewModel, copier: CommandCopier = CommandCopier()) {
+        self.viewModel = viewModel
+        _copier = StateObject(wrappedValue: copier)
+    }
 
     private var isLocalServerEnabled: Bool {
         !viewModel.localServerPort.trimmingCharacters(in: .whitespaces).isEmpty
@@ -158,7 +164,7 @@ struct SettingsView: View {
                     // curl example with copy
                     commandRow(
                         label: "curl",
-                        command: "curl -X POST http://127.0.0.1:\(viewModel.localServerPort)/notify -H \"Content-Type: application/json\" -d '{\"title\": \"Hello\", \"message\": \"Hello from ntfy-macos!\"}'"
+                        command: viewModel.localServerCurlCommand
                     )
                 }
             }
@@ -190,30 +196,21 @@ struct SettingsView: View {
             Spacer()
 
             Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(command, forType: .string)
-                copiedCommand = command
-
-                // Reset after 2 seconds
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                    if copiedCommand == command {
-                        copiedCommand = nil
-                    }
-                }
+                copier.copy(command)
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: copiedCommand == command ? "checkmark.circle.fill" : "doc.on.doc")
+                    Image(systemName: copier.copiedCommand == command ? "checkmark.circle.fill" : "doc.on.doc")
                         .font(.caption)
-                    Text(copiedCommand == command ? "Copied!" : "Copy")
+                    Text(copier.copiedCommand == command ? "Copied!" : "Copy")
                         .font(.caption)
                         .fontWeight(.medium)
                 }
-                .foregroundStyle(copiedCommand == command ? .green : .white)
+                .foregroundStyle(copier.copiedCommand == command ? .green : .white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(copiedCommand == command ? Color.green.opacity(0.2) : Color.accentColor)
+                        .fill(copier.copiedCommand == command ? Color.green.opacity(0.2) : Color.accentColor)
                 )
             }
             .buttonStyle(.plain)

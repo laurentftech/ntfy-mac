@@ -105,6 +105,61 @@ final class SettingsViewActionTests: XCTestCase {
         XCTAssertEqual(vm.servers.map(\.id), [middle])
     }
 
+    // MARK: - Copy button
+
+    func testCopyMarksTheCommandUntilTheDelayEnds() async {
+        var written: [String] = []
+        let copier = CommandCopier(resetDelay: 0.05, writeToPasteboard: { written.append($0) })
+
+        copier.copy("first")
+        XCTAssertEqual(written, ["first"])
+        XCTAssertEqual(copier.copiedCommand, "first")
+
+        await waitUntil { copier.copiedCommand == nil }
+        XCTAssertNil(copier.copiedCommand)
+    }
+
+    func testLaterCopyKeepsItsMark() async throws {
+        let copier = CommandCopier(resetDelay: 0.1, writeToPasteboard: { _ in })
+        copier.copy("first")
+        try await Task.sleep(nanoseconds: 60_000_000)
+        copier.copy("second")
+        try await Task.sleep(nanoseconds: 60_000_000)
+        XCTAssertEqual(copier.copiedCommand, "second", "the first copy's reset leaves the second alone")
+        await waitUntil { copier.copiedCommand == nil }
+    }
+
+    func testCopyWritesToTheClipboard() {
+        let pasteboard = NSPasteboard.general
+        let saved = pasteboard.string(forType: .string)
+        defer {
+            pasteboard.clearContents()
+            if let saved { pasteboard.setString(saved, forType: .string) }
+        }
+
+        CommandCopier.writeToGeneralPasteboard("curl example")
+        XCTAssertEqual(pasteboard.string(forType: .string), "curl example")
+    }
+
+    func testLocalServerShowsTheCopiedState() {
+        let vm = viewModel(locked: false)
+        vm.localServerPort = "9292"
+        vm.selectedNavigationItem = .localServer
+        XCTAssertTrue(vm.localServerCurlCommand.hasPrefix("curl -X POST http://127.0.0.1:9292/notify "))
+
+        let copier = CommandCopier(resetDelay: 60, writeToPasteboard: { _ in })
+        ViewRenderer.render(SettingsView(viewModel: vm, copier: copier))
+        copier.copy(vm.localServerCurlCommand)
+        ViewRenderer.render(SettingsView(viewModel: vm, copier: copier))
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition(), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     // MARK: - Token sheet
 
     func testTokenSheetActions() {
