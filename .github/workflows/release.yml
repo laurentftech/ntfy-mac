@@ -124,8 +124,9 @@ jobs:
             depends_on :macos
           
             def install
-              # SwiftPM passes CC to Swift Build, which runs it without the environment Homebrew's shims need
+              # SwiftPM passes CC/CXX to Swift Build, which runs them without the environment Homebrew's shims need
               ENV.delete("CC")
+              ENV.delete("CXX")
               system "swift", "build", "-c", "release", "--disable-sandbox"
               
               app_name = "ntfy-macos"
@@ -176,7 +177,10 @@ jobs:
           sed -i '' "s|SOURCE_URL_PLACEHOLDER|${SOURCE_URL}|g" Formula/ntfy-macos.rb
           sed -i '' "s|SHA256_PLACEHOLDER|${SHA256}|g" Formula/ntfy-macos.rb
           sed -i '' "s|VERSION_PLACEHOLDER|${VERSION}|g" Formula/ntfy-macos.rb
-          
+
+          # Refuse to push a formula with Ruby syntax errors to the tap
+          ruby -c Formula/ntfy-macos.rb
+
           git add Formula/ntfy-macos.rb
           git commit -m "Update ntfy-macos to ${VERSION}"
           git push https://x-access-token:${TAP_GITHUB_TOKEN}@github.com/laurentftech/homebrew-ntfy-macos.git main
