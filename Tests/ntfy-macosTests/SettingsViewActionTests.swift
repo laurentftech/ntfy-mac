@@ -176,10 +176,42 @@ final class SettingsViewActionTests: XCTestCase {
         XCTAssertEqual(box.server.token, "")
         XCTAssertFalse(box.server.storeInKeychain)
 
-        // Outside a window the sheet's fields keep their initial values: no token, Keychain storage
+        // Outside a window the sheet's fields keep their initial values: no token, and the
+        // storage the server had when the sheet opened (Keychain)
         sheet.saveToken()
         XCTAssertEqual(box.server.token, "")
         XCTAssertTrue(box.server.storeInKeychain)
+    }
+
+    func testTokenSheetStartsWithTheServersStorage() {
+        let box = ServerBox(EditableServer(url: serverURL, token: "tk_file", storeInKeychain: false))
+        let sheet = TokenSheetView(server: Binding(get: { box.server }, set: { box.server = $0 }))
+        sheet.saveToken()
+        XCTAssertFalse(box.server.storeInKeychain, "a token kept in the config file stays there")
+    }
+
+    func testManageShowsTheTokenSheet() {
+        let vm = viewModel(locked: false)
+        XCTAssertFalse(vm.isTokenSheetShown)
+        vm.showTokenSheet()
+        XCTAssertTrue(vm.isTokenSheetShown)
+
+        // The server's page presents the sheet from that flag
+        let view = HostedView(SettingsView(viewModel: vm))
+        view.close()
+    }
+
+    func testConnectionStateRefreshStartsAndStops() async {
+        let vm = viewModel(locked: true)
+        vm.serverConnectionStates = ["stale": .connected]
+        vm.startRefreshingConnectionStates(every: 0.05)
+        await waitUntil { vm.serverConnectionStates["stale"] == nil }
+        XCTAssertNil(vm.serverConnectionStates["stale"])
+
+        vm.stopRefreshingConnectionStates()
+        vm.serverConnectionStates = ["stale": .connected]
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertEqual(vm.serverConnectionStates["stale"], .connected, "no refresh once stopped")
     }
 
     // MARK: - Sound preview

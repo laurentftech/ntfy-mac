@@ -5,7 +5,6 @@ struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @StateObject private var copier: CommandCopier
     @State private var soundPreviewer = SoundPreviewer()
-    @State private var statusTimer: Timer?
 
     /// - Parameter copier: copies the example commands; injectable for tests
     init(viewModel: SettingsViewModel, copier: CommandCopier = CommandCopier()) {
@@ -26,26 +25,11 @@ struct SettingsView: View {
         .frame(minWidth: 700, idealWidth: 800, minHeight: 500, idealHeight: 600)
         .onAppear {
             viewModel.refreshConnectionStates()
-            startStatusTimer()
+            viewModel.startRefreshingConnectionStates()
         }
         .onDisappear {
-            stopStatusTimer()
+            viewModel.stopRefreshingConnectionStates()
         }
-    }
-
-    // MARK: - Status Refresh Timer
-
-    private func startStatusTimer() {
-        statusTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { _ in
-            Task { @MainActor in
-                viewModel.refreshConnectionStates()
-            }
-        }
-    }
-
-    private func stopStatusTimer() {
-        statusTimer?.invalidate()
-        statusTimer = nil
     }
 
     // MARK: - Sidebar

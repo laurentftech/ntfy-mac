@@ -87,6 +87,30 @@ class SettingsViewModel: ObservableObject {
     var configPath: String?
     @Published var serverConnectionStates: [String: StatusBarController.ConnectionState] = [:]
 
+    /// Whether the token sheet of the selected server is shown
+    @Published var isTokenSheetShown = false
+
+    private var refreshTimer: Timer?
+
+    /// Refreshes the connection states every `interval` seconds while the window is open
+    func startRefreshingConnectionStates(every interval: TimeInterval = 3) {
+        stopRefreshingConnectionStates()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshConnectionStates()
+            }
+        }
+    }
+
+    func stopRefreshingConnectionStates() {
+        refreshTimer?.invalidate()
+        refreshTimer = nil
+    }
+
+    func showTokenSheet() {
+        isTokenSheetShown = true
+    }
+
     func refreshConnectionStates() {
         let statuses = StatusBarController.shared.getServerStatuses()
         var states: [String: StatusBarController.ConnectionState] = [:]
