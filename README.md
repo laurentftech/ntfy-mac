@@ -72,7 +72,7 @@ brew services restart ntfy-macos
 
 ntfy-macos checks GitHub once a day for a new release. When one is available, it shows a notification (once per version) and an **Update Available** item in the menu bar, which gives you the command above to copy. To turn this off, add `check_for_updates: false` to the root of your `config.yml`.
 
-**Note**: Homebrew installation requires Xcode (not just Command Line Tools) because the app is built from source.
+**Note**: Homebrew installs the prebuilt universal app (Apple Silicon and Intel) from the GitHub release, so it needs neither Xcode nor the Command Line Tools. Building from source requires Xcode.
 
 ## Quick Start
 

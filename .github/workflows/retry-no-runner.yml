@@ -1,0 +1,54 @@
+name: Retry when no macOS runner
+
+# macOS runners are sometimes unavailable: the job then waits ~15 minutes, is
+# cancelled with "The job was not acquired by Runner of type hosted even after
+# multiple attempts", and the run fails without any step having run.
+# This re-runs such a run, at most twice (attempts 2 and 3). Runs that failed
+# for any other reason are left alone.
+#
+# workflow_run only uses this file from the default branch, so it takes effect
+# once merged to main. It never checks out code, so it is safe for fork PRs.
+
+on:
+  workflow_run:
+    workflows: ["Build & Test", "Release"]
+    types: [completed]
+
+permissions:
+  actions: write # re-run the workflow run
+  checks: read # read the job's annotations
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run if no runner picked up the failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+
+          failed_jobs=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/attempts/${ATTEMPT}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+          if [ -z "${failed_jobs}" ]; then
+            echo "No failed job in attempt ${ATTEMPT}: not retrying"
+            exit 0
+          fi
+
+          # Retry only if every failed job is one no runner ever picked up
+          for job in ${failed_jobs}; do
+            if ! gh api "repos/${REPO}/check-runs/${job}/annotations" --jq '.[].message' \
+                | grep -q "was not acquired by Runner"; then
+              echo "Job ${job} failed for another reason: not retrying"
+              exit 0
+            fi
+          done
+
+          echo "No runner picked up the failed jobs of run ${RUN_ID} (attempt ${ATTEMPT}): re-running"
+          # Full re-run: jobs that never got a runner have no side effects to repeat
+          gh api -X POST "repos/${REPO}/actions/runs/${RUN_ID}/rerun"
+          echo "::notice::Re-ran ${{ github.event.workflow_run.name }} run ${RUN_ID} (no macOS runner)"
