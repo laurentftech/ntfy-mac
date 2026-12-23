@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
+#
 # Sync files to remote server or cloud storage
 # Triggered by: sync-trigger topic (silent)
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 
 /// Strips markdown syntax from text for plain text display in notifications

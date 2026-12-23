@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 
 /// Simple logger with timestamps - writes to file (with rotation) and optionally stdout
@@ -71,9 +74,10 @@ enum Log {
     private static func rotateLogIfNeeded() {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: logFilePath),
-              let attrs = try? fileManager.attributesOfItem(atPath: logFilePath),
-              let size = attrs[.size] as? UInt64,
-              size > maxLogSize else {
+            let attrs = try? fileManager.attributesOfItem(atPath: logFilePath),
+            let size = attrs[.size] as? UInt64,
+            size > maxLogSize
+        else {
             return
         }
 

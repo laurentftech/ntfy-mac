@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import SwiftUI
 
 struct TopicRowView: View {
@@ -27,10 +30,10 @@ struct TopicRowView: View {
             Spacer()
 
             Toggle("Fetch", isOn: fetchMissed)
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .disabled(isLocked)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .disabled(isLocked)
         }
     }
 

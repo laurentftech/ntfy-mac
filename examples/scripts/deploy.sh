@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
+#
 # Deploy application after CI/CD success notification
 # Triggered by: github-actions topic action button
 

@@ -1,5 +1,8 @@
-import Foundation
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
+import Foundation
 import UserNotifications
 
 /// The notification service: loads the config, connects one ntfy client per server and
@@ -32,10 +35,10 @@ final class NtfyMacOS: NtfyClientDelegate, @unchecked Sendable {
             switch self {
             case .sampleConfigCreated(let path):
                 return """
-                Configuration file not found.
-                Creating sample configuration at \(path)
-                Sample configuration created. Please edit it and restart the service.
-                """
+                    Configuration file not found.
+                    Creating sample configuration at \(path)
+                    Sample configuration created. Please edit it and restart the service.
+                    """
             case .sampleConfigFailed(let error):
                 return "Configuration file not found.\nFailed to create sample configuration: \(error)"
             case .loadFailed(let error):
@@ -177,7 +180,7 @@ final class NtfyMacOS: NtfyClientDelegate, @unchecked Sendable {
             let others = server.topics.filter { !($0.fetchMissed ?? server.shouldFetchMissed) }.map(\.name)
             return [
                 ClientPlan(serverURL: server.url, topics: fetching, fetchMissed: true),
-                ClientPlan(serverURL: server.url, topics: others, fetchMissed: false)
+                ClientPlan(serverURL: server.url, topics: others, fetchMissed: false),
             ].filter { !$0.topics.isEmpty }
         }
     }
@@ -212,7 +215,9 @@ final class NtfyMacOS: NtfyClientDelegate, @unchecked Sendable {
 
         for plan in Self.clientPlans(for: config) {
             let authToken = ConfigManager.shared.getAuthToken(forServer: plan.serverURL)
-            Log.info("Creating client for \(plan.serverURL) (fetch_missed: \(plan.fetchMissed), topics: \(plan.topics.joined(separator: ", ")))...")
+            Log.info(
+                "Creating client for \(plan.serverURL) (fetch_missed: \(plan.fetchMissed), topics: \(plan.topics.joined(separator: ", ")))..."
+            )
             let client = dependencies.makeClient(plan.serverURL, plan.topics, authToken, plan.fetchMissed)
             client.delegate = self
             clients.append(client)

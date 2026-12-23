@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 final class NotificationPayloadTests: XCTestCase {
@@ -121,10 +125,12 @@ final class NotificationPayloadTests: XCTestCase {
 
     func testMessageActionsAreStoredInUserInfo() throws {
         let payload = NotificationPayload.make(
-            message: message(id: "m42", actions: [
-                action("view", label: "Open", url: "https://x.com"),
-                action("http", label: "Ack", url: "https://api.x.com/ack", headers: ["X-Key": "1"], body: "ok")
-            ]),
+            message: message(
+                id: "m42",
+                actions: [
+                    action("view", label: "Open", url: "https://x.com"),
+                    action("http", label: "Ack", url: "https://api.x.com/ack", headers: ["X-Key": "1"], body: "ok"),
+                ]),
             topicConfig: TopicConfig(name: "alerts"),
             serverConfig: server
         )
@@ -189,7 +195,7 @@ final class NotificationResponseActionTests: XCTestCase {
 
     func testDefaultActionAppendsTopicToServerUrl() {
         let action = NotificationResponseAction.forDefaultAction(userInfo: [
-            "serverUrl": "https://ntfy.example.com", "topic": "alerts", "isCustomClickUrl": false
+            "serverUrl": "https://ntfy.example.com", "topic": "alerts", "isCustomClickUrl": false,
         ])
         guard case .openURL(let url) = action else { return XCTFail("expected openURL, got \(action)") }
         XCTAssertEqual(url.absoluteString, "https://ntfy.example.com/alerts")
@@ -197,7 +203,7 @@ final class NotificationResponseActionTests: XCTestCase {
 
     func testDefaultActionUsesCustomUrlAsIs() {
         let action = NotificationResponseAction.forDefaultAction(userInfo: [
-            "serverUrl": "https://custom.com/page", "topic": "alerts", "isCustomClickUrl": true
+            "serverUrl": "https://custom.com/page", "topic": "alerts", "isCustomClickUrl": true,
         ])
         guard case .openURL(let url) = action else { return XCTFail("expected openURL, got \(action)") }
         XCTAssertEqual(url.absoluteString, "https://custom.com/page")
@@ -225,7 +231,7 @@ final class NotificationResponseActionTests: XCTestCase {
             userInfo: [
                 "actionTypes": ["ntfy-action-0": "http"],
                 "actionDetailsJson": ["ntfy-action-0": "not json"],
-                "actionUrls": ["ntfy-action-0": "https://x.com"]
+                "actionUrls": ["ntfy-action-0": "https://x.com"],
             ],
             topicConfig: nil
         )
@@ -273,7 +279,10 @@ final class NotificationResponseActionTests: XCTestCase {
     }
 
     func testConfigAppleScriptPrefersInlineSource() {
-        guard case .appleScript(let source) = resolve(NotificationAction(title: "AS", type: "applescript", path: "/tmp/a.scpt", script: "beep")) else {
+        guard
+            case .appleScript(let source) = resolve(
+                NotificationAction(title: "AS", type: "applescript", path: "/tmp/a.scpt", script: "beep"))
+        else {
             return XCTFail("expected inline applescript")
         }
         XCTAssertEqual(source, "beep")
@@ -290,7 +299,7 @@ final class NotificationResponseActionTests: XCTestCase {
             NotificationAction(title: "A", type: "view"),
             NotificationAction(title: "A", type: "shortcut"),
             NotificationAction(title: "A", type: "applescript"),
-            NotificationAction(title: "A", type: "teleport", path: "/tmp/x")
+            NotificationAction(title: "A", type: "teleport", path: "/tmp/x"),
         ]
         for action in cases {
             guard case .none = resolve(action) else { return XCTFail("expected none for \(action.type)") }
@@ -316,7 +325,8 @@ final class URLOpenPolicyTests: XCTestCase {
             allowedSchemes: ["https", "shortcuts"], allowedDomains: ["example.com"]
         )
         XCTAssertEqual(URLOpenPolicy.evaluate(url("https://example.com/x"), serverConfig: server), .allowed)
-        XCTAssertEqual(URLOpenPolicy.evaluate(url("http://example.com"), serverConfig: server), .schemeRefused(allowed: ["https", "shortcuts"]))
+        XCTAssertEqual(
+            URLOpenPolicy.evaluate(url("http://example.com"), serverConfig: server), .schemeRefused(allowed: ["https", "shortcuts"]))
         XCTAssertEqual(URLOpenPolicy.evaluate(url("https://evil.com"), serverConfig: server), .domainRefused(allowed: ["example.com"]))
     }
 

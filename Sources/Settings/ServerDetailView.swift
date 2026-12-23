@@ -1,10 +1,13 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import SwiftUI
 
 // MARK: - TextField Style Modifier
 
 struct LockedTextFieldModifier: ViewModifier {
     let isLocked: Bool
-    
+
     func body(content: Content) -> some View {
         if isLocked {
             content.textFieldStyle(.plain)
@@ -49,7 +52,7 @@ struct ServerDetailView: View {
                     Spacer()
 
                     Button("Manage...", action: viewModel.showTokenSheet)
-                    .disabled(isLocked)
+                        .disabled(isLocked)
                 }
 
                 Toggle("Fetch missed messages on reconnect", isOn: $server.fetchMissed)
@@ -150,12 +153,12 @@ struct TokenSheetView: View {
             HStack {
                 Spacer()
                 Button("Cancel", action: cancel)
-                .keyboardShortcut(.escape, modifiers: [])
+                    .keyboardShortcut(.escape, modifiers: [])
 
                 Button("Save Token", action: saveToken)
-                .disabled(tokenText.trimmingCharacters(in: .whitespaces).isEmpty)
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(tokenText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.return, modifiers: .command)
             }
             .padding(12)
         }

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
+#
 # Writes a coverage badge as a self-contained SVG.
 #
 #   scripts/coverage-badge.sh <output.svg> <percent>

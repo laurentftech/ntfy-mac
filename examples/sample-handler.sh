@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
 
 # Example ntfy-macos notification handler script
 # This script receives the notification message as the first argument

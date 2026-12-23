@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 final class ConfigWatcherTests: XCTestCase {
@@ -13,11 +17,11 @@ final class ConfigWatcherTests: XCTestCase {
 
         // Create initial config file
         let initialConfig = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: test
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: test
+            """
         try initialConfig.write(toFile: tempConfigPath, atomically: true, encoding: .utf8)
     }
 
@@ -49,11 +53,11 @@ final class ConfigWatcherTests: XCTestCase {
 
         // Modify the config file
         let newConfig = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: updated
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: updated
+            """
         try newConfig.write(toFile: tempConfigPath, atomically: true, encoding: .utf8)
 
         wait(for: [expectation], timeout: 2.0)
@@ -105,11 +109,11 @@ final class ConfigWatcherTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.7)
 
         let newConfig = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: recreated
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: recreated
+            """
         try newConfig.write(toFile: tempConfigPath, atomically: true, encoding: .utf8)
 
         wait(for: [expectation], timeout: 3.0)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 
 /// Periodically checks GitHub for a newer release and surfaces it in the menu bar

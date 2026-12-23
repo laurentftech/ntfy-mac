@@ -1,5 +1,9 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Network
+import XCTest
+
 @testable import ntfy_macos
 
 final class LocalNotificationServerTests: XCTestCase {
@@ -25,7 +29,9 @@ final class LocalNotificationServerTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func sendRequest(method: String = "POST", path: String = "/notify", body: String? = nil, headers: [String: String] = [:]) -> (statusCode: Int, body: String)? {
+    private func sendRequest(method: String = "POST", path: String = "/notify", body: String? = nil, headers: [String: String] = [:]) -> (
+        statusCode: Int, body: String
+    )? {
         let expectation = XCTestExpectation(description: "HTTP request")
         nonisolated(unsafe) var resultStatus: Int = 0
         nonisolated(unsafe) var resultBody: String = ""
@@ -71,8 +77,8 @@ final class LocalNotificationServerTests: XCTestCase {
 
     func testValidNotification() throws {
         let body = """
-        {"title": "Test", "message": "Hello World"}
-        """
+            {"title": "Test", "message": "Hello World"}
+            """
         let result = sendRequest(body: body)
         XCTAssertEqual(result?.statusCode, 200)
         XCTAssertTrue(result?.body.contains("\"success\":true") ?? false)
@@ -80,8 +86,8 @@ final class LocalNotificationServerTests: XCTestCase {
 
     func testNotificationWithAllFields() throws {
         let body = """
-        {"title": "Alert", "message": "Server down", "priority": 5, "tags": ["warning", "fire"]}
-        """
+            {"title": "Alert", "message": "Server down", "priority": 5, "tags": ["warning", "fire"]}
+            """
         let result = sendRequest(body: body)
         XCTAssertEqual(result?.statusCode, 200)
         XCTAssertTrue(result?.body.contains("\"success\":true") ?? false)
@@ -89,8 +95,8 @@ final class LocalNotificationServerTests: XCTestCase {
 
     func testMissingTitle() throws {
         let body = """
-        {"message": "No title here"}
-        """
+            {"message": "No title here"}
+            """
         let result = sendRequest(body: body)
         XCTAssertEqual(result?.statusCode, 400)
         XCTAssertTrue(result?.body.contains("title") ?? false)
@@ -98,8 +104,8 @@ final class LocalNotificationServerTests: XCTestCase {
 
     func testMissingMessage() throws {
         let body = """
-        {"title": "No message"}
-        """
+            {"title": "No message"}
+            """
         let result = sendRequest(body: body)
         XCTAssertEqual(result?.statusCode, 400)
         XCTAssertTrue(result?.body.contains("message") ?? false)
@@ -107,8 +113,8 @@ final class LocalNotificationServerTests: XCTestCase {
 
     func testEmptyTitle() throws {
         let body = """
-        {"title": "", "message": "Hello"}
-        """
+            {"title": "", "message": "Hello"}
+            """
         let result = sendRequest(body: body)
         XCTAssertEqual(result?.statusCode, 400)
         XCTAssertTrue(result?.body.contains("title") ?? false)
@@ -116,8 +122,8 @@ final class LocalNotificationServerTests: XCTestCase {
 
     func testEmptyMessage() throws {
         let body = """
-        {"title": "Test", "message": ""}
-        """
+            {"title": "Test", "message": ""}
+            """
         let result = sendRequest(body: body)
         XCTAssertEqual(result?.statusCode, 400)
         XCTAssertTrue(result?.body.contains("message") ?? false)
@@ -146,8 +152,8 @@ final class LocalNotificationServerTests: XCTestCase {
     /// Browsers send Origin on every POST: a web page must not post notifications
     func testRejectsRequestWithOrigin() throws {
         let body = """
-        {"title": "Test", "message": "Hello"}
-        """
+            {"title": "Test", "message": "Hello"}
+            """
         let result = sendRequest(body: body, headers: ["Origin": "https://evil.example"])
         XCTAssertEqual(result?.statusCode, 403)
     }
@@ -160,8 +166,8 @@ final class LocalNotificationServerTests: XCTestCase {
     /// Scripts using `curl -d` without a JSON Content-Type keep working
     func testAcceptsFormContentTypeFromScripts() throws {
         let body = """
-        {"title": "Test", "message": "Hello"}
-        """
+            {"title": "Test", "message": "Hello"}
+            """
         let result = sendRequest(body: body, headers: ["Content-Type": "application/x-www-form-urlencoded"])
         XCTAssertEqual(result?.statusCode, 200)
     }

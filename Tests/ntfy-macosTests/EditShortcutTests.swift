@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
 import XCTest
+
 @testable import ntfy_macos
 
 final class EditShortcutTests: XCTestCase {
@@ -21,7 +25,7 @@ final class EditShortcutTests: XCTestCase {
             ("Cut", "x", .command, #selector(NSText.cut(_:))),
             ("Copy", "c", .command, #selector(NSText.copy(_:))),
             ("Paste", "v", .command, #selector(NSText.paste(_:))),
-            ("Select All", "a", .command, #selector(NSText.selectAll(_:)))
+            ("Select All", "a", .command, #selector(NSText.selectAll(_:))),
         ] {
             let item = try XCTUnwrap(menu.item(withTitle: title))
             XCTAssertEqual(item.keyEquivalent, key)

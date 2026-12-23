@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
+#
 # Open SSH session in Terminal
 # Triggered by: server-alerts topic action button
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
 
 @MainActor
@@ -20,10 +23,10 @@ class StatusBarController: NSObject {
     private var currentConfigError: String?
 
     enum ConnectionState {
-        case connecting    // Never connected yet (orange, flashing)
-        case connected     // Currently connected (green)
+        case connecting  // Never connected yet (orange, flashing)
+        case connected  // Currently connected (green)
         case disconnected  // Was connected, now lost (red)
-        case disabled      // Turned off in config (gray, never connects)
+        case disabled  // Turned off in config (gray, never connects)
     }
 
     struct ServerConnectionStatus {
@@ -63,7 +66,7 @@ class StatusBarController: NSObject {
         if let button = statusItem?.button {
             // Use SF Symbol for menu bar icon
             if let image = NSImage(systemSymbolName: "bell.fill", accessibilityDescription: "ntfy") {
-                image.isTemplate = true // Makes it adapt to light/dark mode
+                image.isTemplate = true  // Makes it adapt to light/dark mode
                 button.image = image
                 currentMenuBarSymbol = "bell.fill"
             }
@@ -123,7 +126,7 @@ class StatusBarController: NSObject {
         for (title, action, key) in [
             ("Cut", #selector(NSText.cut(_:)), "x"),
             ("Copy", #selector(NSText.copy(_:)), "c"),
-            ("Paste", #selector(NSText.paste(_:)), "v")
+            ("Paste", #selector(NSText.paste(_:)), "v"),
         ] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.keyEquivalentModifierMask = .command
@@ -237,7 +240,8 @@ class StatusBarController: NSObject {
 
     @objc func openServerURL(_ sender: NSMenuItem) {
         guard let urlString = sender.representedObject as? String,
-              let url = URL(string: urlString) else { return }
+            let url = URL(string: urlString)
+        else { return }
         NSWorkspace.shared.open(url)
     }
 
@@ -283,12 +287,12 @@ class StatusBarController: NSObject {
         let attributedString = NSMutableAttributedString()
         let normalAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12),
-            .foregroundColor: NSColor.labelColor
+            .foregroundColor: NSColor.labelColor,
         ]
         let linkAttrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12),
             .foregroundColor: NSColor.linkColor,
-            .underlineStyle: NSUnderlineStyle.single.rawValue
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
         ]
 
         attributedString.append(NSAttributedString(string: "Native macOS client for ntfy.sh\n\n", attributes: normalAttrs))
@@ -301,7 +305,8 @@ class StatusBarController: NSObject {
         attributedString.append(NSAttributedString(string: "\n", attributes: normalAttrs))
 
         let githubLink = NSMutableAttributedString(string: "ntfy-macos on GitHub", attributes: linkAttrs)
-        githubLink.addAttribute(.link, value: "https://github.com/laurentftech/ntfy-macos", range: NSRange(location: 0, length: githubLink.length))
+        githubLink.addAttribute(
+            .link, value: "https://github.com/laurentftech/ntfy-macos", range: NSRange(location: 0, length: githubLink.length))
         attributedString.append(githubLink)
 
         attributedString.append(NSAttributedString(string: "\n\nPowered by ", attributes: normalAttrs))
@@ -351,7 +356,7 @@ class StatusBarController: NSObject {
         // Create attributed string with red color
         let attributes: [NSAttributedString.Key: Any] = [
             .foregroundColor: NSColor.systemRed,
-            .font: NSFont.systemFont(ofSize: 13)
+            .font: NSFont.systemFont(ofSize: 13),
         ]
         let attributedTitle = NSAttributedString(string: "⚠️ Config Error", attributes: attributes)
         errorMenuItem?.attributedTitle = attributedTitle
@@ -366,7 +371,7 @@ class StatusBarController: NSObject {
         // Create attributed string with orange color
         let attributes: [NSAttributedString.Key: Any] = [
             .foregroundColor: NSColor.systemOrange,
-            .font: NSFont.systemFont(ofSize: 13)
+            .font: NSFont.systemFont(ofSize: 13),
         ]
         let attributedTitle = NSAttributedString(string: "⚠️ Config Warning", attributes: attributes)
         errorMenuItem?.attributedTitle = attributedTitle
@@ -390,7 +395,7 @@ class StatusBarController: NSObject {
 
         let attributes: [NSAttributedString.Key: Any] = [
             .foregroundColor: NSColor.systemBlue,
-            .font: NSFont.systemFont(ofSize: 13)
+            .font: NSFont.systemFont(ofSize: 13),
         ]
         updateMenuItem?.attributedTitle = NSAttributedString(string: "⬆️ Update Available: \(version)", attributes: attributes)
         updateMenuItem?.toolTip = "You have \(AppConstants.effectiveVersion)"
@@ -447,7 +452,7 @@ class StatusBarController: NSObject {
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             stack.topAnchor.constraint(equalTo: container.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+            stack.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
         return container
     }
@@ -621,14 +626,14 @@ class StatusBarController: NSObject {
 
             let statusAttrs: [NSAttributedString.Key: Any] = [
                 .foregroundColor: statusColor,
-                .font: NSFont.systemFont(ofSize: 13)
+                .font: NSFont.systemFont(ofSize: 13),
             ]
             attributedTitle.append(NSAttributedString(string: "\(statusIcon) ", attributes: statusAttrs))
 
             // Server URL in normal color
             let urlAttrs: [NSAttributedString.Key: Any] = [
                 .foregroundColor: status.isEnabled ? NSColor.labelColor : NSColor.secondaryLabelColor,
-                .font: NSFont.systemFont(ofSize: 13)
+                .font: NSFont.systemFont(ofSize: 13),
             ]
             attributedTitle.append(NSAttributedString(string: status.url, attributes: urlAttrs))
             if !status.isEnabled {
@@ -664,10 +669,10 @@ class StatusBarController: NSObject {
 /// Disabled servers are listed in the submenu but don't count toward the overall status.
 struct StatusSummary: Equatable {
     enum Indicator: Equatable {
-        case none            // no dot
-        case green           // every enabled server is connected
+        case none  // no dot
+        case green  // every enabled server is connected
         case orangeFlashing  // still connecting, nothing lost
-        case red             // at least one server lost its connection
+        case red  // at least one server lost its connection
     }
 
     let indicator: Indicator

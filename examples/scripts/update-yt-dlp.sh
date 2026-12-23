@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
+#
 # Update yt-dlp to the latest version
 # Triggered by: yt-dlp-releases topic
 # Requires: local_server_port enabled in config

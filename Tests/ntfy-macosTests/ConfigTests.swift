@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
 import Yams
+
 @testable import ntfy_macos
 
 final class ConfigTests: XCTestCase {
@@ -38,11 +42,11 @@ final class ConfigTests: XCTestCase {
 
     func testTopicConfigDecoding() throws {
         let yaml = """
-        name: " \talerts\r\n "
-        icon_symbol: bell.fill
-        silent: true
-        click_url: false
-        """
+            name: " \talerts\r\n "
+            icon_symbol: bell.fill
+            silent: true
+            click_url: false
+            """
         let decoder = YAMLDecoder()
         let topic = try decoder.decode(TopicConfig.self, from: yaml)
 
@@ -61,14 +65,14 @@ final class ConfigTests: XCTestCase {
 
     func testServerConfigDecoding() throws {
         let yaml = """
-        url: https://ntfy.sh
-        token: my_token
-        topics:
-          - name: topic1
-            icon_symbol: bell
-          - name: topic2
-            icon_path: /path/to/icon.png
-        """
+            url: https://ntfy.sh
+            token: my_token
+            topics:
+              - name: topic1
+                icon_symbol: bell
+              - name: topic2
+                icon_path: /path/to/icon.png
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -82,11 +86,11 @@ final class ConfigTests: XCTestCase {
 
     func testServerConfigCanBeDisabled() throws {
         let yaml = """
-        url: https://ntfy.sh
-        enabled: false
-        topics:
-          - name: alerts
-        """
+            url: https://ntfy.sh
+            enabled: false
+            topics:
+              - name: alerts
+            """
         let server = try YAMLDecoder().decode(ServerConfig.self, from: yaml)
 
         XCTAssertFalse(server.isEnabled)
@@ -94,17 +98,17 @@ final class ConfigTests: XCTestCase {
 
     func testAppConfigDecoding() throws {
         let yaml = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: alerts
-                icon_symbol: bell
-          - url: https://private.ntfy.com
-            token: secret
-            topics:
-              - name: private
-                icon_symbol: lock
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: alerts
+                    icon_symbol: bell
+              - url: https://private.ntfy.com
+                token: secret
+                topics:
+                  - name: private
+                    icon_symbol: lock
+            """
         let decoder = YAMLDecoder()
         let config = try decoder.decode(AppConfig.self, from: yaml)
 
@@ -116,15 +120,15 @@ final class ConfigTests: XCTestCase {
 
     func testNotificationActionDecoding() throws {
         let yaml = """
-        name: test
-        actions:
-          - title: Run Script
-            type: script
-            path: /usr/local/bin/test.sh
-          - title: Open URL
-            type: view
-            url: https://example.com
-        """
+            name: test
+            actions:
+              - title: Run Script
+                type: script
+                path: /usr/local/bin/test.sh
+              - title: Open URL
+                type: view
+                url: https://example.com
+            """
         let decoder = YAMLDecoder()
         let topic = try decoder.decode(TopicConfig.self, from: yaml)
 
@@ -141,10 +145,10 @@ final class ConfigTests: XCTestCase {
 
     func testServerAllowedSchemesDefaultsToHttpAndHttps() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -154,14 +158,14 @@ final class ConfigTests: XCTestCase {
 
     func testServerAllowedSchemesCustomConfig() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        allowed_schemes:
-          - http
-          - https
-          - ntfy
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            allowed_schemes:
+              - http
+              - https
+              - ntfy
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -171,10 +175,10 @@ final class ConfigTests: XCTestCase {
 
     func testServerIsSchemeAllowedWithDefaultSchemes() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -189,14 +193,14 @@ final class ConfigTests: XCTestCase {
 
     func testServerIsSchemeAllowedWithCustomSchemes() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        allowed_schemes:
-          - https
-          - ntfy
-          - myapp
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            allowed_schemes:
+              - https
+              - ntfy
+              - myapp
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -210,11 +214,11 @@ final class ConfigTests: XCTestCase {
 
     func testServerIsSchemeAllowedWithEmptySchemes() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        allowed_schemes: []
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            allowed_schemes: []
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -227,10 +231,10 @@ final class ConfigTests: XCTestCase {
 
     func testServerAllowedDomainsNotConfigured() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -242,13 +246,13 @@ final class ConfigTests: XCTestCase {
 
     func testServerAllowedDomainsExactMatch() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        allowed_domains:
-          - example.com
-          - trusted.org
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            allowed_domains:
+              - example.com
+              - trusted.org
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -261,13 +265,13 @@ final class ConfigTests: XCTestCase {
 
     func testServerAllowedDomainsWildcard() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        allowed_domains:
-          - "*.example.com"
-          - trusted.org
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            allowed_domains:
+              - "*.example.com"
+              - trusted.org
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -281,11 +285,11 @@ final class ConfigTests: XCTestCase {
 
     func testServerAllowedDomainsEmpty() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        allowed_domains: []
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            allowed_domains: []
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
@@ -296,38 +300,38 @@ final class ConfigTests: XCTestCase {
 
     func testServerIsUrlAllowedCombined() throws {
         let yaml = """
-        url: https://ntfy.sh
-        topics:
-          - name: test
-        allowed_schemes:
-          - https
-        allowed_domains:
-          - example.com
-        """
+            url: https://ntfy.sh
+            topics:
+              - name: test
+            allowed_schemes:
+              - https
+            allowed_domains:
+              - example.com
+            """
         let decoder = YAMLDecoder()
         let server = try decoder.decode(ServerConfig.self, from: yaml)
 
         XCTAssertTrue(server.isUrlAllowed(URL(string: "https://example.com")!))
         XCTAssertFalse(server.isUrlAllowed(URL(string: "http://example.com")!))  // wrong scheme
-        XCTAssertFalse(server.isUrlAllowed(URL(string: "https://evil.com")!))    // wrong domain
-        XCTAssertFalse(server.isUrlAllowed(URL(string: "http://evil.com")!))     // both wrong
+        XCTAssertFalse(server.isUrlAllowed(URL(string: "https://evil.com")!))  // wrong domain
+        XCTAssertFalse(server.isUrlAllowed(URL(string: "http://evil.com")!))  // both wrong
     }
 
     // MARK: - AppConfig serverConfig(forTopic:) Tests
 
     func testAppConfigServerConfigForTopic() throws {
         let yaml = """
-        servers:
-          - url: https://server1.com
-            topics:
-              - name: topic1
-          - url: https://server2.com
-            allowed_schemes:
-              - https
-              - custom
-            topics:
-              - name: topic2
-        """
+            servers:
+              - url: https://server1.com
+                topics:
+                  - name: topic1
+              - url: https://server2.com
+                allowed_schemes:
+                  - https
+                  - custom
+                topics:
+                  - name: topic2
+            """
         let decoder = YAMLDecoder()
         let config = try decoder.decode(AppConfig.self, from: yaml)
 
@@ -345,19 +349,19 @@ final class ConfigTests: XCTestCase {
 
     func testServerConfigForTopicPrefersEnabledServer() throws {
         let yaml = """
-        servers:
-          - url: https://disabled.example.com
-            enabled: false
-            topics:
-              - name: shared
-          - url: https://enabled.example.com
-            topics:
-              - name: shared
-          - url: https://only-disabled.example.com
-            enabled: false
-            topics:
-              - name: lonely
-        """
+            servers:
+              - url: https://disabled.example.com
+                enabled: false
+                topics:
+                  - name: shared
+              - url: https://enabled.example.com
+                topics:
+                  - name: shared
+              - url: https://only-disabled.example.com
+                enabled: false
+                topics:
+                  - name: lonely
+            """
         let config = try YAMLDecoder().decode(AppConfig.self, from: yaml)
 
         XCTAssertEqual(config.serverConfig(forTopic: "shared")?.url, "https://enabled.example.com")
@@ -369,12 +373,12 @@ final class ConfigTests: XCTestCase {
 
     func testAppConfigWithLocalServerPort() throws {
         let yaml = """
-        local_server_port: 9292
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: alerts
-        """
+            local_server_port: 9292
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: alerts
+            """
         let decoder = YAMLDecoder()
         let config = try decoder.decode(AppConfig.self, from: yaml)
 
@@ -384,11 +388,11 @@ final class ConfigTests: XCTestCase {
 
     func testAppConfigWithoutLocalServerPort() throws {
         let yaml = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: alerts
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: alerts
+            """
         let decoder = YAMLDecoder()
         let config = try decoder.decode(AppConfig.self, from: yaml)
 
@@ -408,13 +412,13 @@ final class ConfigTests: XCTestCase {
 
     func testSoundSettingsDecoding() throws {
         let yaml = """
-        notification_sound: none
-        notification_sound_high: sosumi
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: backups
-        """
+            notification_sound: none
+            notification_sound_high: sosumi
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: backups
+            """
         let config = try YAMLDecoder().decode(AppConfig.self, from: yaml)
 
         XCTAssertEqual(config.notificationSound, NotificationSoundSetting.none)

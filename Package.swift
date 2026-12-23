@@ -1,4 +1,7 @@
 // swift-tools-version: 6.0
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import PackageDescription
 
 let package = Package(
@@ -25,6 +28,6 @@ let package = Package(
             name: "ntfy-macosTests",
             dependencies: ["ntfy-macos", "Yams"],
             path: "Tests/ntfy-macosTests"
-        )
+        ),
     ]
 )

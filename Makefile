@@ -10,7 +10,7 @@ SWIFT_BUILD_FLAGS ?=
 SWIFT_RUN_FLAGS ?=
 SWIFT_TEST_FLAGS ?=
 
-.PHONY: help build clean run test coverage open-xcode open-vscode
+.PHONY: help build clean run test coverage format lint open-xcode open-vscode
 
 help:
 	@echo "Makefile targets:"
@@ -18,6 +18,8 @@ help:
 	@echo "  make run           # run the executable (swift run)"
 	@echo "  make test          # run the test suite (swift test)"
 	@echo "  make coverage      # run the tests and print line, branch and function coverage per file"
+	@echo "  make format        # format the Swift code with swift-format"
+	@echo "  make lint          # check the format and the license headers, as CI does"
 	@echo "  make clean         # swift package clean"
 	@echo "  make open-xcode    # open Xcode workspace/project if present, else open package with xed"
 	@echo "  make open-vscode   # open repository in VS Code (uses 'code' if available)"
@@ -47,6 +49,15 @@ test:
 coverage:
 	@$(SWIFT) test --enable-code-coverage $(SWIFT_TEST_FLAGS)
 	@scripts/coverage-report.sh $(or $(COVERAGE_MIN),0) $(or $(FILE_COVERAGE_MIN),0) $(or $(BRANCH_COVERAGE_MIN),0) $(or $(FUNCTION_COVERAGE_MIN),0)
+
+# Format the Swift code in place, with the rules in .swift-format
+format:
+	@$(SWIFT) format --in-place --recursive --parallel Package.swift Sources Tests
+
+# What the Lint workflow checks
+lint:
+	@$(SWIFT) format lint --strict --recursive --parallel Package.swift Sources Tests
+	@scripts/check-license-headers.sh
 
 # Open Xcode workspace/project if present, otherwise open package with xed (if available)
 open-xcode:

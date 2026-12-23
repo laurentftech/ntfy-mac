@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
 import Yams
+
 @testable import ntfy_macos
 
 final class UpdateCheckerTests: XCTestCase {
@@ -52,8 +56,8 @@ final class UpdateCheckerTests: XCTestCase {
 
     func testDecodeGitHubRelease() throws {
         let json = """
-        {"tag_name": "v1.2.7", "html_url": "https://github.com/laurentftech/ntfy-macos/releases/tag/v1.2.7", "draft": false}
-        """
+            {"tag_name": "v1.2.7", "html_url": "https://github.com/laurentftech/ntfy-macos/releases/tag/v1.2.7", "draft": false}
+            """
         let release = try JSONDecoder().decode(UpdateChecker.Release.self, from: Data(json.utf8))
         XCTAssertEqual(release.tagName, "v1.2.7")
         XCTAssertEqual(release.htmlUrl, "https://github.com/laurentftech/ntfy-macos/releases/tag/v1.2.7")
@@ -63,11 +67,11 @@ final class UpdateCheckerTests: XCTestCase {
 
     func testCheckForUpdatesDefaultsToTrue() throws {
         let yaml = """
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: alerts
-        """
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: alerts
+            """
         let config = try YAMLDecoder().decode(AppConfig.self, from: yaml)
         XCTAssertNil(config.checkForUpdates)
         XCTAssertTrue(config.shouldCheckForUpdates)
@@ -75,12 +79,12 @@ final class UpdateCheckerTests: XCTestCase {
 
     func testCheckForUpdatesCanBeDisabled() throws {
         let yaml = """
-        check_for_updates: false
-        servers:
-          - url: https://ntfy.sh
-            topics:
-              - name: alerts
-        """
+            check_for_updates: false
+            servers:
+              - url: https://ntfy.sh
+                topics:
+                  - name: alerts
+            """
         let config = try YAMLDecoder().decode(AppConfig.self, from: yaml)
         XCTAssertFalse(config.shouldCheckForUpdates)
     }
@@ -94,13 +98,18 @@ final class ReleaseStubURLProtocol: URLProtocol {
     nonisolated(unsafe) private static var _lastRequest: URLRequest?
 
     static func stub(status: Int, body: String) {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         _status = status
         _body = Data(body.utf8)
         _lastRequest = nil
     }
 
-    static var lastRequest: URLRequest? { lock.lock(); defer { lock.unlock() }; return _lastRequest }
+    static var lastRequest: URLRequest? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _lastRequest
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -126,11 +135,13 @@ final class UpdateCheckerFetchTests: XCTestCase {
     private func checker() -> UpdateChecker {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ReleaseStubURLProtocol.self]
-        return UpdateChecker(session: URLSession(configuration: configuration), defaults: UserDefaults(suiteName: "UpdateCheckerFetchTests")!)
+        return UpdateChecker(
+            session: URLSession(configuration: configuration), defaults: UserDefaults(suiteName: "UpdateCheckerFetchTests")!)
     }
 
     func testFetchLatestReleaseDecodesResponseAndSendsGitHubHeaders() async throws {
-        ReleaseStubURLProtocol.stub(status: 200, body: #"{"tag_name": "v9.9.9", "html_url": "https://github.com/laurentftech/ntfy-macos/releases/tag/v9.9.9"}"#)
+        ReleaseStubURLProtocol.stub(
+            status: 200, body: #"{"tag_name": "v9.9.9", "html_url": "https://github.com/laurentftech/ntfy-macos/releases/tag/v9.9.9"}"#)
 
         let release = try await checker().fetchLatestRelease()
         XCTAssertEqual(release.tagName, "v9.9.9")

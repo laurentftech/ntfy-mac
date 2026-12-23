@@ -1,0 +1,32 @@
+name: Sanitizers
+
+# Dynamic analysis: runs the test suite under Address Sanitizer (memory errors) and
+# Thread Sanitizer (data races). Test builds keep Swift's run-time assertions.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizer:
+    name: ${{ matrix.sanitizer }} sanitizer
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, thread]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+
+      - name: Run tests
+        env:
+          SANITIZER: ${{ matrix.sanitizer }}
+        run: swift test --sanitize "$SANITIZER"

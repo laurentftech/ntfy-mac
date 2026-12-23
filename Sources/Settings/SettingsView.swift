@@ -1,5 +1,8 @@
-import SwiftUI
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
+import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
@@ -62,9 +65,11 @@ struct SettingsView: View {
             ForEach(viewModel.servers) { server in
                 HStack {
                     Label(
-                        server.url.isEmpty ? "New Server" : server.url
-                            .replacingOccurrences(of: "https://", with: "")
-                            .replacingOccurrences(of: "http://", with: ""),
+                        server.url.isEmpty
+                            ? "New Server"
+                            : server.url
+                                .replacingOccurrences(of: "https://", with: "")
+                                .replacingOccurrences(of: "http://", with: ""),
                         systemImage: "server.rack"
                     )
                     .foregroundStyle(.secondary)
@@ -208,7 +213,7 @@ struct SettingsView: View {
                     LinearGradient(
                         colors: [
                             Color.blue.opacity(0.08),
-                            Color.cyan.opacity(0.04)
+                            Color.cyan.opacity(0.04),
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -433,12 +438,12 @@ struct SettingsView: View {
 
                 if !viewModel.isLocked {
                     Button("Cancel", action: viewModel.cancel)
-                    .keyboardShortcut(.escape, modifiers: [])
+                        .keyboardShortcut(.escape, modifiers: [])
 
                     Button("Save", action: viewModel.save)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(!viewModel.hasUnsavedChanges)
-                    .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(!viewModel.hasUnsavedChanges)
+                        .buttonStyle(.borderedProminent)
                 }
             }
             .padding(12)

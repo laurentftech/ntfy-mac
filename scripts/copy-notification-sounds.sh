@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
 set -euo pipefail
 
 DESTINATION="${1:?Usage: copy-notification-sounds.sh <app-resources-directory>}"

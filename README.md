@@ -62,6 +62,10 @@ cd ntfy-macos
 sudo cp -r .build/release/ntfy-macos.app /Applications/
 ```
 
+### Verifying a Release
+
+Releases after v1.6.1 are signed: `gh attestation verify` proves that the archive was built from this repository by its release workflow. See [Verifying a release](SECURITY.md#verifying-a-release).
+
 ### Updating
 
 ```bash
@@ -75,6 +79,8 @@ brew services restart ntfy-macos
 ntfy-macos checks GitHub once a day for a new release. When one is available, it shows a notification (once per version) and an **Update Available** item in the menu bar, which gives you the command above to copy. To turn this off, add `check_for_updates: false` to the root of your `config.yml`.
 
 **Note**: Homebrew installs the prebuilt universal app (Apple Silicon and Intel) from the GitHub release, so it needs neither Xcode nor the Command Line Tools. Building from source requires Xcode.
+
+The release archive doesn't contain the macOS alert sounds you can choose for notifications. The Homebrew formula copies them from your Mac into the app and signs it again. If you use the archive without Homebrew, notifications play the default sound instead of the one you chose.
 
 ## Quick Start
 
@@ -484,7 +490,7 @@ If the permission dialog is unresponsive:
 
 ## Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, propose changes and test them. Report security issues privately, as described in [SECURITY.md](SECURITY.md).
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, propose changes and test them. Report security issues privately, as described in [SECURITY.md](SECURITY.md). See also the [governance](GOVERNANCE.md), the [roadmap](ROADMAP.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

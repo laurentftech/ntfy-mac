@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 final class MarkdownStripperTests: XCTestCase {
@@ -24,12 +28,12 @@ final class MarkdownStripperTests: XCTestCase {
 
     func testStripCodeBlocks() {
         let markdown = """
-        Before
-        ```
-        code block
-        ```
-        After
-        """
+            Before
+            ```
+            code block
+            ```
+            After
+            """
         let result = MarkdownStripper.strip(markdown)
         XCTAssertTrue(result.contains("Before"))
         XCTAssertTrue(result.contains("After"))

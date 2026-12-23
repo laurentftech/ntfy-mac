@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 
 /// Represents the resolved action from a notification message.
@@ -21,8 +24,9 @@ final class NotificationActionResolver {
             // 1. Script actions (highest priority)
             for action in actions where action.action == "script" {
                 if let urlString = action.url,
-                   let url = validatedURL(from: urlString),
-                   url.scheme == "file" {
+                    let url = validatedURL(from: urlString),
+                    url.scheme == "file"
+                {
                     return .script(path: url.path)
                 }
             }
@@ -30,7 +34,8 @@ final class NotificationActionResolver {
             // 2. View actions
             for action in actions where action.action == "view" {
                 if let urlString = action.url,
-                   let url = validatedURL(from: urlString) {
+                    let url = validatedURL(from: urlString)
+                {
                     return .view(url: url)
                 }
             }
@@ -38,7 +43,8 @@ final class NotificationActionResolver {
 
         // 3. Fallback to click URL
         if let clickURLString = message.click,
-           let clickURL = validatedURL(from: clickURLString) {
+            let clickURL = validatedURL(from: clickURLString)
+        {
             return .view(url: clickURL)
         }
 

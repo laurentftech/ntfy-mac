@@ -1,5 +1,9 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
+import XCTest
+
 @testable import ntfy_macos
 
 @MainActor
@@ -48,7 +52,7 @@ final class StatusBarControllerTests: XCTestCase {
         controller.initializeServers(servers: [
             (url: "https://a.example.com", topics: ["alerts", "news"], enabled: true),
             (url: "https://b.example.com", topics: ["home"], enabled: true),
-            (url: "https://off.example.com", topics: ["old"], enabled: false)
+            (url: "https://off.example.com", topics: ["old"], enabled: false),
         ])
         XCTAssertTrue(statusTitle.hasSuffix("Connecting..."))
         XCTAssertNotNil(controller.connectingAnimationTimer, "connecting servers flash")

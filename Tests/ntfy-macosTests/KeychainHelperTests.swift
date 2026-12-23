@@ -1,4 +1,8 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
+
 @testable import ntfy_macos
 
 final class KeychainHelperTests: XCTestCase {
@@ -6,7 +10,6 @@ final class KeychainHelperTests: XCTestCase {
     let testToken1 = "test_token_1"
     let testToken2 = "test_token_2"
     let testServer2 = "https://test2.ntfy.sh"
-
 
     override func setUp() {
         super.setUp()

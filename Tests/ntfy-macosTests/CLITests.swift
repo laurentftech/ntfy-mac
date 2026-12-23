@@ -1,5 +1,9 @@
-import XCTest
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
+import XCTest
+
 @testable import ntfy_macos
 
 @MainActor
@@ -41,7 +45,9 @@ final class CLITests: XCTestCase {
         cli().run(arguments: ["ntfy-macos"] + args)
     }
 
-    private func waitUntil(_ condition: @autoclosure () -> Bool, timeout: TimeInterval = 3, file: StaticString = #filePath, line: UInt = #line) {
+    private func waitUntil(
+        _ condition: @autoclosure () -> Bool, timeout: TimeInterval = 3, file: StaticString = #filePath, line: UInt = #line
+    ) {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))

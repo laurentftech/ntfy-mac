@@ -1,13 +1,16 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 import Yams
 
 struct NotificationAction: Codable {
     let title: String
-    let type: String      // "script", "view", "shortcut", or "applescript"
-    let path: String?     // for scripts and applescript files
-    let url: String?      // for view actions
-    let name: String?     // for shortcuts (the shortcut name)
-    let script: String?   // for inline applescript
+    let type: String  // "script", "view", "shortcut", or "applescript"
+    let path: String?  // for scripts and applescript files
+    let url: String?  // for view actions
+    let name: String?  // for shortcuts (the shortcut name)
+    let script: String?  // for inline applescript
 
     init(title: String, type: String, path: String? = nil, url: String? = nil, name: String? = nil, script: String? = nil) {
         self.title = title
@@ -29,7 +32,10 @@ struct TopicConfig: Codable {
     let actions: [NotificationAction]?
     let fetchMissed: Bool?
 
-    init(name: String, iconPath: String? = nil, iconSymbol: String? = nil, autoRunScript: String? = nil, silent: Bool? = nil, clickUrl: ClickUrlConfig? = nil, actions: [NotificationAction]? = nil, fetchMissed: Bool? = nil) {
+    init(
+        name: String, iconPath: String? = nil, iconSymbol: String? = nil, autoRunScript: String? = nil, silent: Bool? = nil,
+        clickUrl: ClickUrlConfig? = nil, actions: [NotificationAction]? = nil, fetchMissed: Bool? = nil
+    ) {
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.iconPath = iconPath
         self.iconSymbol = iconSymbol
@@ -73,9 +79,9 @@ struct TopicConfig: Codable {
 
 /// Represents click_url config: can be a URL string, true (use default), or false (disabled)
 enum ClickUrlConfig: Codable {
-    case enabled          // true or not specified: use webUrl or url
-    case disabled         // false: don't open anything on click
-    case custom(String)   // custom URL
+    case enabled  // true or not specified: use webUrl or url
+    case disabled  // false: don't open anything on click
+    case custom(String)  // custom URL
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -110,7 +116,10 @@ struct ServerConfig: Codable {
     let fetchMissed: Bool?
     let enabled: Bool?
 
-    init(url: String, token: String? = nil, topics: [TopicConfig], allowedSchemes: [String]? = nil, allowedDomains: [String]? = nil, fetchMissed: Bool? = nil, enabled: Bool? = nil) {
+    init(
+        url: String, token: String? = nil, topics: [TopicConfig], allowedSchemes: [String]? = nil, allowedDomains: [String]? = nil,
+        fetchMissed: Bool? = nil, enabled: Bool? = nil
+    ) {
         self.url = url
         self.token = token
         self.topics = topics
@@ -183,7 +192,10 @@ struct AppConfig: Codable {
     let notificationSound: NotificationSoundSetting?
     let notificationSoundHigh: NotificationSoundSetting?
 
-    init(servers: [ServerConfig], localServerPort: UInt16? = nil, checkForUpdates: Bool? = nil, notificationSound: NotificationSoundSetting? = nil, notificationSoundHigh: NotificationSoundSetting? = nil) {
+    init(
+        servers: [ServerConfig], localServerPort: UInt16? = nil, checkForUpdates: Bool? = nil,
+        notificationSound: NotificationSoundSetting? = nil, notificationSoundHigh: NotificationSoundSetting? = nil
+    ) {
         self.servers = servers
         self.localServerPort = localServerPort
         self.checkForUpdates = checkForUpdates
@@ -319,67 +331,74 @@ enum ConfigError: Error, LocalizedError {
 
 /// Validates configuration before use
 struct ConfigValidator {
-    
+
     /// Validates the entire config
     static func validate(_ config: AppConfig) throws {
         // Validate servers
         for server in config.servers {
             try validateServerURL(server.url)
-            
+
             // Validate topics
             guard !server.topics.isEmpty else {
-                throw ConfigError.decodingError(NSError(
-                    domain: "ConfigValidator",
-                    code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "Server \(server.url) has no topics configured"]
-                ))
+                throw ConfigError.decodingError(
+                    NSError(
+                        domain: "ConfigValidator",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "Server \(server.url) has no topics configured"]
+                    ))
             }
 
             guard !server.topics.contains(where: { $0.name.isEmpty }) else {
-                throw ConfigError.decodingError(NSError(
-                    domain: "ConfigValidator",
-                    code: 6,
-                    userInfo: [NSLocalizedDescriptionKey: "Server \(server.url) has an empty topic name"]
-                ))
+                throw ConfigError.decodingError(
+                    NSError(
+                        domain: "ConfigValidator",
+                        code: 6,
+                        userInfo: [NSLocalizedDescriptionKey: "Server \(server.url) has an empty topic name"]
+                    ))
             }
 
             // Validate unique topic names per server
             let topicNames = server.topics.map { $0.name }
             if topicNames.count != Set(topicNames).count {
-                throw ConfigError.decodingError(NSError(
-                    domain: "ConfigValidator",
-                    code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "Duplicate topic names in server \(server.url)"]
-                ))
+                throw ConfigError.decodingError(
+                    NSError(
+                        domain: "ConfigValidator",
+                        code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: "Duplicate topic names in server \(server.url)"]
+                    ))
             }
         }
     }
-    
+
     /// Validates a server URL
     static func validateServerURL(_ urlString: String) throws {
         guard let url = URL(string: urlString) else {
-            throw ConfigError.decodingError(NSError(
-                domain: "ConfigValidator",
-                code: 3,
-                userInfo: [NSLocalizedDescriptionKey: "Invalid URL format: \(urlString)"]
-            ))
+            throw ConfigError.decodingError(
+                NSError(
+                    domain: "ConfigValidator",
+                    code: 3,
+                    userInfo: [NSLocalizedDescriptionKey: "Invalid URL format: \(urlString)"]
+                ))
         }
-        
+
         guard let scheme = url.scheme?.lowercased(),
-              scheme == "http" || scheme == "https" else {
-            throw ConfigError.decodingError(NSError(
-                domain: "ConfigValidator",
-                code: 4,
-                userInfo: [NSLocalizedDescriptionKey: "URL must use http or https scheme: \(urlString)"]
-            ))
+            scheme == "http" || scheme == "https"
+        else {
+            throw ConfigError.decodingError(
+                NSError(
+                    domain: "ConfigValidator",
+                    code: 4,
+                    userInfo: [NSLocalizedDescriptionKey: "URL must use http or https scheme: \(urlString)"]
+                ))
         }
-        
+
         guard url.host != nil && !url.host!.isEmpty else {
-            throw ConfigError.decodingError(NSError(
-                domain: "ConfigValidator",
-                code: 5,
-                userInfo: [NSLocalizedDescriptionKey: "URL must have a valid host: \(urlString)"]
-            ))
+            throw ConfigError.decodingError(
+                NSError(
+                    domain: "ConfigValidator",
+                    code: 5,
+                    userInfo: [NSLocalizedDescriptionKey: "URL must have a valid host: \(urlString)"]
+                ))
         }
     }
 }
@@ -455,9 +474,15 @@ final class ConfigManager: @unchecked Sendable {
     }
 
     /// Known keys at each level of the config
-    private static let knownRootKeys: Set<String> = ["servers", "local_server_port", "check_for_updates", "notification_sound", "notification_sound_high"]
-    private static let knownServerKeys: Set<String> = ["url", "token", "topics", "allowed_schemes", "allowed_domains", "fetch_missed", "enabled"]
-    private static let knownTopicKeys: Set<String> = ["name", "icon_path", "icon_symbol", "auto_run_script", "silent", "click_url", "actions", "fetch_missed"]
+    private static let knownRootKeys: Set<String> = [
+        "servers", "local_server_port", "check_for_updates", "notification_sound", "notification_sound_high",
+    ]
+    private static let knownServerKeys: Set<String> = [
+        "url", "token", "topics", "allowed_schemes", "allowed_domains", "fetch_missed", "enabled",
+    ]
+    private static let knownTopicKeys: Set<String> = [
+        "name", "icon_path", "icon_symbol", "auto_run_script", "silent", "click_url", "actions", "fetch_missed",
+    ]
     private static let knownActionKeys: Set<String> = ["title", "type", "path", "url", "name", "script"]
 
     /// Checks YAML for unknown keys that would be silently ignored
@@ -534,8 +559,8 @@ final class ConfigManager: @unchecked Sendable {
 
         if worldWritable {
             throw ConfigError.insecureFilePermissions(
-                "Config file at \(path) is world-writable (permissions: \(String(posixPermissions, radix: 8))). " +
-                "Please run: chmod o-w \"\(path)\""
+                "Config file at \(path) is world-writable (permissions: \(String(posixPermissions, radix: 8))). "
+                    + "Please run: chmod o-w \"\(path)\""
             )
         }
     }
@@ -553,44 +578,44 @@ final class ConfigManager: @unchecked Sendable {
         )
 
         let sampleYAML = """
-        # ntfy-macos configuration file
-        # local_server_port: 9292  # optional: enable local HTTP server for script-triggered notifications
-        # check_for_updates: false  # optional: disable the daily check for new releases on GitHub
-        # notification_sound: glass  # optional: glass, basso, blow, bottle, frog, funk, hero, morse, ping, pop, purr, sosumi, submarine, tink, default, or none
-        # notification_sound_high: critical  # optional: sound for priority 4-5 messages: critical (default) or any notification_sound value; priority 1-2 are always silent
-        servers:
-          - url: https://ntfy.sh
-            # token: your_token_here  # optional, or use 'ntfy-macos auth add'
-            # allowed_schemes:  # optional, defaults to [http, https]
-            #   - https
-            #   - myapp
-            # allowed_domains:  # optional, restrict URLs to specific domains
-            #   - example.com
-            #   - "*.trusted.org"
-            topics:
-              - name: alerts
-                icon_symbol: bell.fill
-                # click_url: false  # disable opening browser on click
-                actions:
-                  - title: Acknowledge
-                    type: script
-                    path: /usr/local/bin/ack-alert.sh
+            # ntfy-macos configuration file
+            # local_server_port: 9292  # optional: enable local HTTP server for script-triggered notifications
+            # check_for_updates: false  # optional: disable the daily check for new releases on GitHub
+            # notification_sound: glass  # optional: glass, basso, blow, bottle, frog, funk, hero, morse, ping, pop, purr, sosumi, submarine, tink, default, or none
+            # notification_sound_high: critical  # optional: sound for priority 4-5 messages: critical (default) or any notification_sound value; priority 1-2 are always silent
+            servers:
+              - url: https://ntfy.sh
+                # token: your_token_here  # optional, or use 'ntfy-macos auth add'
+                # allowed_schemes:  # optional, defaults to [http, https]
+                #   - https
+                #   - myapp
+                # allowed_domains:  # optional, restrict URLs to specific domains
+                #   - example.com
+                #   - "*.trusted.org"
+                topics:
+                  - name: alerts
+                    icon_symbol: bell.fill
+                    # click_url: false  # disable opening browser on click
+                    actions:
+                      - title: Acknowledge
+                        type: script
+                        path: /usr/local/bin/ack-alert.sh
 
-              - name: releases
-                icon_symbol: arrow.down.circle.fill
-                click_url: https://github.com/org/repo/releases  # custom URL on click
+                  - name: releases
+                    icon_symbol: arrow.down.circle.fill
+                    click_url: https://github.com/org/repo/releases  # custom URL on click
 
-          - url: https://your-private-server.com
-            token: your_private_token
-            topics:
-              - name: deployments
-                icon_path: /Users/you/icons/deploy.png
-                auto_run_script: /usr/local/bin/deploy-handler.sh
+              - url: https://your-private-server.com
+                token: your_private_token
+                topics:
+                  - name: deployments
+                    icon_path: /Users/you/icons/deploy.png
+                    auto_run_script: /usr/local/bin/deploy-handler.sh
 
-              - name: monitoring
-                icon_symbol: server.rack
-                silent: true
-        """
+                  - name: monitoring
+                    icon_symbol: server.rack
+                    silent: true
+            """
 
         try sampleYAML.write(to: url, atomically: true, encoding: .utf8)
     }

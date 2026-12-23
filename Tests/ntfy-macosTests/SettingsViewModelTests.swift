@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import XCTest
 import Yams
+
 @testable import ntfy_macos
 
 @MainActor
@@ -37,7 +41,8 @@ final class SettingsViewModelTests: XCTestCase {
     }
 
     func testTopicNamesDifferingOnlyByWhitespaceAreDuplicates() {
-        assertValidationError(viewModel(servers: [server(topics: ["alerts", " alerts "])]), "Duplicate topic names in server https://ntfy.sh")
+        assertValidationError(
+            viewModel(servers: [server(topics: ["alerts", " alerts "])]), "Duplicate topic names in server https://ntfy.sh")
     }
 
     func testInvalidPortIsRejected() {
@@ -240,7 +245,8 @@ final class SettingsViewModelSaveTests: XCTestCase {
         vm.save()
         XCTAssertNil(vm.saveError)
         XCTAssertEqual(try KeychainHelper.getToken(forServer: keychainURL), "tk_keychain")
-        XCTAssertFalse(try String(contentsOfFile: configPath, encoding: .utf8).contains("tk_keychain"), "Keychain tokens stay out of the YAML")
+        XCTAssertFalse(
+            try String(contentsOfFile: configPath, encoding: .utf8).contains("tk_keychain"), "Keychain tokens stay out of the YAML")
 
         // Renaming the server moves the token to the new URL
         vm.servers[0].url = renamedURL

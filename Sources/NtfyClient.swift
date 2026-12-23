@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 import Network
 
@@ -116,7 +119,10 @@ final class NtfyClient: NSObject, @unchecked Sendable {
     private var pathMonitor: NWPathMonitor?
     private var isPathSatisfied = true  // Assume connected initially
 
-    init(serverURL: String, topics: [String], authToken: String? = nil, fetchMissed: Bool = false, watchdogInterval: TimeInterval = 120.0, baseReconnectDelay: TimeInterval = 2.0, urlSessionConfiguration: URLSessionConfiguration? = nil) {
+    init(
+        serverURL: String, topics: [String], authToken: String? = nil, fetchMissed: Bool = false, watchdogInterval: TimeInterval = 120.0,
+        baseReconnectDelay: TimeInterval = 2.0, urlSessionConfiguration: URLSessionConfiguration? = nil
+    ) {
         self.serverURL = serverURL
         self.topics = topics
         self.authToken = authToken
@@ -374,8 +380,8 @@ final class NtfyClient: NSObject, @unchecked Sendable {
         // RFC 7231 formats
         let formats = [
             "EEE, dd MMM yyyy HH:mm:ss zzz",  // IMF-fixdate
-            "EEEE, dd-MMM-yy HH:mm:ss zzz",   // RFC 850
-            "EEE MMM d HH:mm:ss yyyy"          // ANSI C asctime()
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",  // RFC 850
+            "EEE MMM d HH:mm:ss yyyy",  // ANSI C asctime()
         ]
 
         for format in formats {
@@ -476,7 +482,10 @@ extension NtfyClient: URLSessionDataDelegate {
         reconnect()
     }
 
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
         guard dataTask === self.dataTask, let httpResponse = response as? HTTPURLResponse else {
             completionHandler(.cancel)
             return

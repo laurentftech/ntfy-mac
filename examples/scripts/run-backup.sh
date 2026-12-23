@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
+#
 # Run Time Machine backup or custom backup script
 # Triggered by: backup-trigger topic (silent)
 

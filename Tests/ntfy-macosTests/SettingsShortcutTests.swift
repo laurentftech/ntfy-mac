@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import AppKit
 import XCTest
+
 @testable import ntfy_macos
 
 final class SettingsShortcutTests: XCTestCase {

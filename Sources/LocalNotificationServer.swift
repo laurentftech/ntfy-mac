@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+// SPDX-License-Identifier: MIT
+
 import Foundation
 import Network
 
@@ -82,7 +85,8 @@ final class LocalNotificationServer: @unchecked Sendable {
 
             // Check if we have the complete HTTP request
             if let raw = String(data: accumulated, encoding: .utf8),
-               let headerEnd = raw.range(of: "\r\n\r\n") {
+                let headerEnd = raw.range(of: "\r\n\r\n")
+            {
                 // We have the headers, check if we need more body data
                 let headers = String(raw[..<headerEnd.lowerBound])
                 let bodyStart = raw[headerEnd.upperBound...]
@@ -199,7 +203,8 @@ final class LocalNotificationServer: @unchecked Sendable {
         }
 
         guard let bodyData = bodyString.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any] else {
+            let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]
+        else {
             sendResponse(connection: connection, status: 400, body: "{\"error\":\"Invalid JSON\"}")
             return
         }
@@ -251,10 +256,13 @@ final class LocalNotificationServer: @unchecked Sendable {
         default: statusText = "Error"
         }
 
-        let response = "HTTP/1.1 \(status) \(statusText)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+        let response =
+            "HTTP/1.1 \(status) \(statusText)\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
 
-        connection.send(content: response.data(using: .utf8), contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
-            connection.cancel()
-        })
+        connection.send(
+            content: response.data(using: .utf8), contentContext: .finalMessage, isComplete: true,
+            completion: .contentProcessed { _ in
+                connection.cancel()
+            })
     }
 }

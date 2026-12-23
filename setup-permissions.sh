@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The ntfy-macos contributors
+# SPDX-License-Identifier: MIT
 set -e
 
 echo "🔧 ntfy-macos Notification Permission Setup"
