@@ -91,8 +91,10 @@ with a test that fails without the fix.
 - Run them with `make test` or `swift test`.
 - `make coverage` runs the tests with coverage and prints a per-file report.
 
-CI enforces minimum coverage: 85% of lines overall, and for **every file** at
-least 75% of lines, branches and functions. A pull request that adds untested
+CI enforces minimum coverage: overall, 90% of lines and 85% of branches and
+functions, and for **every file** at least 80% of lines, branches and
+functions. Each run keeps the llvm-cov export as its `coverage-data`
+artifact, to see which regions the tests miss. A pull request that adds untested
 code fails the build. Keep tests deterministic: wait for conditions rather than
 for fixed delays, and inject clocks, file paths or system services when needed.
 

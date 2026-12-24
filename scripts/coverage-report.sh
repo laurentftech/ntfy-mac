@@ -25,7 +25,7 @@
 # Usage: scripts/coverage-report.sh [lines-min] [per-file-min] [branches-min] [functions-min]
 #   (all percentages; per-file-min applies to every measure; unset means 0)
 #   make coverage                              # local run
-#   COVERAGE_MIN=85 FILE_COVERAGE_MIN=75 BRANCH_COVERAGE_MIN=75 FUNCTION_COVERAGE_MIN=75 make coverage
+#   COVERAGE_MIN=90 FILE_COVERAGE_MIN=80 BRANCH_COVERAGE_MIN=85 FUNCTION_COVERAGE_MIN=85 make coverage
 #
 # CODECOV_JSON=<file> reads that export instead of asking SwiftPM where it is.
 # With COVERAGE_BADGE_SVG=<file>, also draws total line coverage as a badge

@@ -65,6 +65,36 @@ final class LocalNotificationServerTests: XCTestCase {
         return (resultStatus, resultBody)
     }
 
+    /// Sends raw bytes over TCP, closes the sending side, and returns the raw response.
+    private func sendRaw(_ payload: Data) -> String {
+        let done = XCTestExpectation(description: "Raw request")
+        let response = RawResponse()
+        let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: testPort)!, using: .tcp)
+        connection.stateUpdateHandler = { state in
+            guard case .ready = state else { return }
+            connection.send(
+                content: payload.isEmpty ? nil : payload, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            Self.receiveAll(on: connection, into: response, then: done)
+        }
+        connection.start(queue: DispatchQueue(label: "local-server-tests.raw-client"))
+        wait(for: [done], timeout: 5.0)
+        connection.cancel()
+        return response.text
+    }
+
+    private static func receiveAll(on connection: NWConnection, into response: RawResponse, then done: XCTestExpectation) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+            if let data {
+                response.append(data)
+            }
+            if isComplete || error != nil {
+                done.fulfill()
+            } else {
+                receiveAll(on: connection, into: response, then: done)
+            }
+        }
+    }
+
     // MARK: - Health Check
 
     func testHealthCheck() throws {
@@ -129,6 +159,25 @@ final class LocalNotificationServerTests: XCTestCase {
         XCTAssertTrue(result?.body.contains("message") ?? false)
     }
 
+    func testBodyTooLarge() throws {
+        let body = #"{"title": "Big", "message": ""# + String(repeating: "a", count: 5000) + #""}"#
+        let result = sendRequest(body: body)
+        XCTAssertEqual(result?.statusCode, 413)
+        XCTAssertTrue(result?.body.contains("Body too large") ?? false)
+    }
+
+    func testMalformedRequestLine() {
+        let response = sendRaw(Data("HELLO\r\n\r\n".utf8))
+        XCTAssertTrue(response.hasPrefix("HTTP/1.1 400"), response)
+        XCTAssertTrue(response.contains("Malformed request"), response)
+    }
+
+    func testConnectionClosedWithoutData() {
+        let response = sendRaw(Data())
+        XCTAssertTrue(response.hasPrefix("HTTP/1.1 400"), response)
+        XCTAssertTrue(response.contains("No data received"), response)
+    }
+
     func testInvalidJSON() throws {
         let result = sendRequest(body: "not json at all")
         XCTAssertEqual(result?.statusCode, 400)
@@ -182,5 +231,23 @@ final class LocalNotificationServerTests: XCTestCase {
         XCTAssertTrue(server.isBrowserRequest(headers: "POST /notify HTTP/1.1\r\nHost: rebind.evil.example:9292"))
         // The request line is not a header
         XCTAssertFalse(server.isBrowserRequest(headers: "POST /origin: HTTP/1.1\r\nHost: localhost"))
+    }
+}
+
+/// Bytes received by a raw test client, from Network's queue.
+private final class RawResponse: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func append(_ chunk: Data) {
+        lock.lock()
+        defer { lock.unlock() }
+        data.append(chunk)
+    }
+
+    var text: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return String(decoding: data, as: UTF8.self)
     }
 }

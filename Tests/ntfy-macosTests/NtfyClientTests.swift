@@ -62,10 +62,12 @@ final class ScriptedURLProtocol: URLProtocol {
     struct Response {
         var status = 200
         var lines: [String] = []
+        var headers: [String: String] = [:]
     }
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var _requests: [URL] = []
+    nonisolated(unsafe) private static var _authorizations: [String?] = []
     nonisolated(unsafe) private static var _activeCount = 0
     nonisolated(unsafe) private static var generation = 0
     nonisolated(unsafe) static var respond: ((Int) -> Response) = { _ in Response() }
@@ -74,6 +76,12 @@ final class ScriptedURLProtocol: URLProtocol {
         lock.lock()
         defer { lock.unlock() }
         return _requests
+    }
+    /// The Authorization header of each request, in order
+    static var authorizations: [String?] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _authorizations
     }
     static var activeCount: Int {
         lock.lock()
@@ -85,6 +93,7 @@ final class ScriptedURLProtocol: URLProtocol {
         lock.lock()
         defer { lock.unlock() }
         _requests = []
+        _authorizations = []
         _activeCount = 0
         generation += 1  // Loads left over from earlier tests no longer count
         respond = { _ in Response() }
@@ -99,6 +108,7 @@ final class ScriptedURLProtocol: URLProtocol {
         ScriptedURLProtocol.lock.lock()
         generation = ScriptedURLProtocol.generation
         ScriptedURLProtocol._requests.append(request.url!)
+        ScriptedURLProtocol._authorizations.append(request.value(forHTTPHeaderField: "Authorization"))
         ScriptedURLProtocol._activeCount += 1
         let index = ScriptedURLProtocol._requests.count
         ScriptedURLProtocol.lock.unlock()
@@ -108,7 +118,7 @@ final class ScriptedURLProtocol: URLProtocol {
         // and error responses carry a JSON body and then close.
         let response = HTTPURLResponse(
             url: request.url!, statusCode: scripted.status, httpVersion: nil,
-            headerFields: ["Content-Type": "application/x-ndjson"]
+            headerFields: scripted.headers.merging(["Content-Type": "application/x-ndjson"]) { custom, _ in custom }
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         guard scripted.status == 200 else {
@@ -486,5 +496,186 @@ final class NtfyClientTests: XCTestCase {
         client.connect()
         XCTAssertTrue(waitUntil { ScriptedURLProtocol.requests.count == 2 && ScriptedURLProtocol.activeCount == 1 })
         client.disconnect()
+    }
+
+    // MARK: - Stream contents
+
+    /// Blank lines, undecodable lines and events other than messages are skipped.
+    @MainActor func testSkipsLinesThatAreNotMessages() {
+        ScriptedURLProtocol.reset()
+        ScriptedURLProtocol.respond = { _ in
+            .init(lines: [
+                "",
+                "not json",
+                #"{"id":"k1","time":1700000000,"event":"keepalive","topic":"test"}"#,
+                messageLine(id: "real1"),
+            ])
+        }
+
+        var received: [String] = []
+        let delegate = MockNtfyDelegate()
+        delegate.onMessage = { received.append($0.id) }
+
+        let client = NtfyClient(
+            serverURL: "https://ntfy.sh", topics: ["test"],
+            watchdogInterval: 60.0, baseReconnectDelay: 0.0,
+            urlSessionConfiguration: makeScriptedSessionConfig()
+        )
+        client.delegate = delegate
+        client.connect()
+        XCTAssertTrue(waitUntil { received.count == 1 })
+        _ = waitUntil(timeout: 0.3) { false }
+
+        XCTAssertEqual(received, ["real1"])
+        client.disconnect()
+    }
+
+    /// With fetch_missed, a server that returns its whole cache (because it no longer
+    /// knows the last ID) must not replay messages older than the last one seen.
+    @MainActor func testFetchMissedDropsMessagesOlderThanTheLastSeen() {
+        ScriptedURLProtocol.reset()
+        ScriptedURLProtocol.respond = { _ in
+            .init(lines: [messageLine(id: "newer", time: 1_700_000_200), messageLine(id: "older", time: 1_700_000_100)])
+        }
+
+        let serverURL = "https://fetch-missed-\(UUID().uuidString).example.com"
+        defer {
+            UserDefaults.standard.removeObject(forKey: "lastMessageTime-\(serverURL)-test")
+            UserDefaults.standard.removeObject(forKey: "lastMessageId-\(serverURL)-test")
+        }
+
+        var received: [String] = []
+        let delegate = MockNtfyDelegate()
+        delegate.onMessage = { received.append($0.id) }
+
+        let client = NtfyClient(
+            serverURL: serverURL, topics: ["test"], fetchMissed: true,
+            watchdogInterval: 60.0, baseReconnectDelay: 0.0,
+            urlSessionConfiguration: makeScriptedSessionConfig()
+        )
+        client.delegate = delegate
+        client.connect()
+        XCTAssertTrue(waitUntil { received.count == 1 })
+        _ = waitUntil(timeout: 0.3) { false }
+
+        XCTAssertEqual(received, ["newer"])
+        client.disconnect()
+    }
+
+    /// Without fetch_missed, an out-of-order message is still shown.
+    @MainActor func testOlderMessageIsDeliveredWithoutFetchMissed() {
+        ScriptedURLProtocol.reset()
+        ScriptedURLProtocol.respond = { _ in
+            .init(lines: [messageLine(id: "newer", time: 1_700_000_200), messageLine(id: "older", time: 1_700_000_100)])
+        }
+
+        var received: [String] = []
+        let delegate = MockNtfyDelegate()
+        delegate.onMessage = { received.append($0.id) }
+
+        let client = NtfyClient(
+            serverURL: "https://ntfy.sh", topics: ["test"],
+            watchdogInterval: 60.0, baseReconnectDelay: 0.0,
+            urlSessionConfiguration: makeScriptedSessionConfig()
+        )
+        client.delegate = delegate
+        client.connect()
+        XCTAssertTrue(waitUntil { received.count == 2 })
+
+        XCTAssertEqual(received, ["newer", "older"])
+        client.disconnect()
+    }
+
+    // MARK: - Rate limiting
+
+    /// On 429, the client waits for the server's Retry-After before reconnecting.
+    @MainActor func testRateLimitWaitsForRetryAfter() {
+        ScriptedURLProtocol.reset()
+        ScriptedURLProtocol.respond = { index in
+            index == 1 ? ScriptedURLProtocol.Response(status: 429, headers: ["Retry-After": "1"]) : ScriptedURLProtocol.Response()
+        }
+
+        var connectedAt: Date?
+        let delegate = MockNtfyDelegate()
+        delegate.onConnect = { connectedAt = Date() }
+
+        let client = NtfyClient(
+            serverURL: "https://ntfy.sh", topics: ["test"],
+            watchdogInterval: 60.0, baseReconnectDelay: 0.0,
+            urlSessionConfiguration: makeScriptedSessionConfig()
+        )
+        client.delegate = delegate
+        let start = Date()
+        client.connect()
+
+        XCTAssertTrue(waitUntil(timeout: 5.0) { connectedAt != nil })
+        XCTAssertEqual(ScriptedURLProtocol.requests.count, 2)
+        // 1 s from Retry-After, minus at most 10% jitter
+        XCTAssertGreaterThanOrEqual(connectedAt?.timeIntervalSince(start) ?? 0, 0.85)
+        client.disconnect()
+    }
+
+    /// A 429 without Retry-After waits 30 s rather than retrying at once.
+    @MainActor func testRateLimitWithoutRetryAfterDoesNotRetryAtOnce() {
+        ScriptedURLProtocol.reset()
+        ScriptedURLProtocol.respond = { _ in .init(status: 429) }
+
+        var disconnects = 0
+        let delegate = MockNtfyDelegate()
+        delegate.onDisconnect = { disconnects += 1 }
+
+        let client = NtfyClient(
+            serverURL: "https://ntfy.sh", topics: ["test"],
+            watchdogInterval: 60.0, baseReconnectDelay: 0.0,
+            urlSessionConfiguration: makeScriptedSessionConfig()
+        )
+        client.delegate = delegate
+        client.connect()
+
+        XCTAssertTrue(waitUntil { disconnects == 1 })
+        _ = waitUntil(timeout: 0.5) { false }
+        XCTAssertEqual(ScriptedURLProtocol.requests.count, 1)
+        client.disconnect()
+    }
+
+    // MARK: - Tokens
+
+    /// A new token reconnects a live subscription, sending the token.
+    @MainActor func testUpdatingTheTokenReconnectsWithIt() {
+        ScriptedURLProtocol.reset()
+
+        var connects = 0
+        let delegate = MockNtfyDelegate()
+        delegate.onConnect = { connects += 1 }
+
+        let client = NtfyClient(
+            serverURL: "https://ntfy.sh", topics: ["test"],
+            watchdogInterval: 60.0, baseReconnectDelay: 0.0,
+            urlSessionConfiguration: makeScriptedSessionConfig()
+        )
+        client.delegate = delegate
+        client.connect()
+        XCTAssertTrue(waitUntil { connects == 1 })
+
+        client.updateAuthToken("tk_new")
+        XCTAssertTrue(waitUntil { connects == 2 })
+
+        XCTAssertEqual(ScriptedURLProtocol.authorizations, [nil, "Bearer tk_new"])
+        client.disconnect()
+    }
+
+    /// Setting a token on a client that isn't connected doesn't connect it.
+    @MainActor func testUpdatingTheTokenWhileDisconnectedDoesNotConnect() {
+        ScriptedURLProtocol.reset()
+
+        let client = NtfyClient(
+            serverURL: "https://ntfy.sh", topics: ["test"],
+            watchdogInterval: 60.0, baseReconnectDelay: 0.0,
+            urlSessionConfiguration: makeScriptedSessionConfig()
+        )
+        client.updateAuthToken("tk_new")
+        _ = waitUntil(timeout: 0.3) { false }
+
+        XCTAssertTrue(ScriptedURLProtocol.requests.isEmpty)
     }
 }

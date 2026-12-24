@@ -116,4 +116,73 @@ final class KeychainHelperTests: XCTestCase {
         // 8. Assert we are back to the initial state (order doesn't matter)
         XCTAssertEqual(Set(serversAfterBothDelete), Set(serversBefore))
     }
+
+    // MARK: - Keychain errors
+    // A working Keychain never fails, so these replace the Security calls.
+
+    /// Asserts that `body` throws `KeychainError.unexpectedStatus(status)`.
+    private func assertThrowsStatus(_ status: OSStatus, _ body: () throws -> Void, line: UInt = #line) {
+        XCTAssertThrowsError(try body(), line: line) { error in
+            guard case KeychainError.unexpectedStatus(let thrown) = error else {
+                return XCTFail("Unexpected error \(error)", line: line)
+            }
+            XCTAssertEqual(thrown, status, line: line)
+        }
+    }
+
+    func testSaveReportsUpdateFailure() {
+        var api = KeychainAPI()
+        api.update = { _, _ in errSecAuthFailed }
+        assertThrowsStatus(errSecAuthFailed) { try KeychainHelper.saveToken("t", forServer: testServer, api: api) }
+    }
+
+    func testSaveReportsAddFailure() {
+        var api = KeychainAPI()
+        api.update = { _, _ in errSecItemNotFound }
+        api.add = { _ in errSecDuplicateItem }
+        assertThrowsStatus(errSecDuplicateItem) { try KeychainHelper.saveToken("t", forServer: testServer, api: api) }
+    }
+
+    func testGetReportsUnexpectedStatus() {
+        var api = KeychainAPI()
+        api.copyMatching = { _ in (errSecAuthFailed, nil) }
+        assertThrowsStatus(errSecAuthFailed) { _ = try KeychainHelper.getToken(forServer: testServer, api: api) }
+    }
+
+    func testGetRejectsDataThatIsNotUTF8() {
+        var api = KeychainAPI()
+        api.copyMatching = { _ in (errSecSuccess, Data([0xFF, 0xFE]) as NSData) }
+        XCTAssertThrowsError(try KeychainHelper.getToken(forServer: testServer, api: api)) { error in
+            guard case KeychainError.invalidData = error else { return XCTFail("Unexpected error \(error)") }
+        }
+    }
+
+    func testGetRejectsAResultThatIsNotData() {
+        var api = KeychainAPI()
+        api.copyMatching = { _ in (errSecSuccess, "not data" as NSString) }
+        XCTAssertThrowsError(try KeychainHelper.getToken(forServer: testServer, api: api)) { error in
+            guard case KeychainError.invalidData = error else { return XCTFail("Unexpected error \(error)") }
+        }
+    }
+
+    func testDeleteReportsFailureButNotAMissingItem() throws {
+        var api = KeychainAPI()
+        api.delete = { _ in errSecItemNotFound }
+        try KeychainHelper.deleteToken(forServer: testServer, api: api)
+
+        api.delete = { _ in errSecAuthFailed }
+        assertThrowsStatus(errSecAuthFailed) { try KeychainHelper.deleteToken(forServer: testServer, api: api) }
+    }
+
+    func testListReportsFailureAndToleratesOddResults() throws {
+        var api = KeychainAPI()
+        api.copyMatching = { _ in (errSecAuthFailed, nil) }
+        assertThrowsStatus(errSecAuthFailed) { _ = try KeychainHelper.listServers(api: api) }
+
+        api.copyMatching = { _ in (errSecSuccess, "not a list" as NSString) }
+        XCTAssertEqual(try KeychainHelper.listServers(api: api), [])
+
+        api.copyMatching = { _ in (errSecItemNotFound, nil) }
+        XCTAssertEqual(try KeychainHelper.listServers(api: api), [])
+    }
 }

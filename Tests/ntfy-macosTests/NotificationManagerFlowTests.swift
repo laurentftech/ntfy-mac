@@ -314,6 +314,21 @@ final class NotificationManagerFlowTests: XCTestCase {
         XCTAssertEqual(center.badgeClears, 1)
     }
 
+    func testClickOnUpdateNotificationShowsInstructionsOnMainActor() {
+        // StatusBarController.shared has no update in tests, so showing the
+        // instructions returns before opening an alert.
+        manager.handleResponse(actionIdentifier: UNNotificationDefaultActionIdentifier, userInfo: ["updateAvailable": true])
+        manager.handleResponse(actionIdentifier: UNNotificationDismissActionIdentifier, userInfo: ["updateAvailable": true])
+
+        let ran = expectation(description: "Main actor work done")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { ran.fulfill() }
+        wait(for: [ran], timeout: 2.0)
+
+        XCTAssertTrue(opened.urls.isEmpty)
+        XCTAssertTrue(runner.calls.isEmpty)
+        XCTAssertEqual(center.badgeClears, 2)
+    }
+
     func testURLsWithoutSchemeOrHostAreRefused() {
         // "news" allows http(s) on any domain; "alerts" only example.com
         manager.perform(.openURL(URL(string: "relative/page")!), topic: "news")

@@ -218,8 +218,10 @@ limits.
 ## Testing
 
 Tests are XCTest, in `Tests/ntfy-macosTests/`, run with `swift test` or
-`make test`. CI enforces coverage: 85% of lines overall, and at least 75% of
-lines, branches and functions in every file (`scripts/coverage-report.sh`).
+`make test`. CI enforces coverage: overall, 90% of lines and 85% of branches
+and functions, and at least 80% of each in every file
+(`scripts/coverage-report.sh`). The llvm-cov export behind the report is kept
+as the `coverage-data` artifact of each run.
 
 The code is built to be tested without real servers, notifications or
 processes:

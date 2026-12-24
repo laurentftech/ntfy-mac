@@ -31,13 +31,29 @@ jobs:
         run: swift test --enable-code-coverage -Xswiftc -warnings-as-errors
 
       - name: Coverage report
-        # Fails the job if, over Sources/, line coverage drops below 85% or branch or function
-        # coverage below 75%, or if any file is below 75% for any of the three
+        # Fails the job if, over Sources/, line coverage drops below 90% or branch or function
+        # coverage below 85%, or if any file is below 80% for any of the three
         # shell: bash adds pipefail, so a failing report isn't hidden by tee
         shell: bash
         env:
           COVERAGE_BADGE_SVG: badge/coverage.svg
-        run: scripts/coverage-report.sh 85 75 75 75 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: scripts/coverage-report.sh 90 80 85 85 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The llvm-cov export the report is computed from, with every region and its
+      # count: kept even when the report fails, to see what the tests miss.
+      - name: Locate coverage data
+        id: codecov
+        if: ${{ !cancelled() }}
+        run: echo "path=$(swift test --show-codecov-path)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload coverage data
+        if: ${{ !cancelled() && steps.codecov.outputs.path != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-data
+          path: ${{ steps.codecov.outputs.path }}
+          retention-days: 30
+          if-no-files-found: warn
 
       - name: Upload coverage badge
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
