@@ -278,6 +278,13 @@ final class SettingsViewActionTests: XCTestCase {
         XCTAssertFalse(glass?.isPlaying ?? false)
     }
 
+    func testSoundPreviewBeepsWithTheSystemAlertSound() {
+        // The default beep is NSSound.beep: one short alert sound when run locally
+        let previewer = SoundPreviewer()
+        previewer.preview(.systemDefault)
+        XCTAssertNil(previewer.current, "The beep is not an NSSound to stop")
+    }
+
     func testSoundPreviewSkipsSoundsThatDoNotLoad() {
         let previewer = SoundPreviewer(beep: {}, soundNamed: { _ in nil })
         previewer.preview(.glass)
